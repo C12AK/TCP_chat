@@ -38,6 +38,10 @@ LoginWindow::LoginWindow(QWidget* parent) : QWidget(parent) {
     lay->addWidget(hint_);
     connect(reg, &QPushButton::clicked, this, &LoginWindow::onRegister);
     connect(login, &QPushButton::clicked, this, &LoginWindow::onLogin);
+    connect(user_, &QLineEdit::returnPressed, this, &LoginWindow::onLogin);
+    connect(pass_, &QLineEdit::returnPressed, this, &LoginWindow::onLogin);
+    connect(host_, &QLineEdit::returnPressed, this, &LoginWindow::onLogin);
+    connect(port_, &QLineEdit::returnPressed, this, &LoginWindow::onLogin);
     connect(&session_, &Session::registerOk, this, &LoginWindow::onRegisterOk);
     connect(&session_, &Session::loginOk, this, &LoginWindow::onLoginOk);
     connect(&session_, &Session::failed, this, &LoginWindow::onFailed);

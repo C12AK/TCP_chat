@@ -14,6 +14,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRandomGenerator>
+#include <QSizePolicy>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTimer>
@@ -260,49 +261,71 @@ void MainWindow::onSend() {
     refreshMessages();
 }
 
-// 按完整用户名查关系。已申请则按钮变灰；对方申请了我则按钮变成同意。
+// 按完整用户名查关系。搜索前只有关闭；没收到申请时是添加好友和关闭；收到申请时是同意、拒绝和关闭。
 void MainWindow::openFriendDialog() {
     QDialog dlg(this);
     dlg.setWindowTitle("添加好友");
     auto* edit = new QLineEdit;
     auto* search = new QPushButton("搜索");
     auto* info = new QLabel("输入对方的完整用户名");
-    auto* action = new QPushButton("添加好友");
-    action->setEnabled(false);
+    auto* add = new QPushButton("添加好友");
+    auto* accept = new QPushButton("同意");
+    auto* rejectBtn = new QPushButton("拒绝");
+    auto* closeBtn = new QPushButton("关闭");
+    for (auto* b : {add, accept, rejectBtn, closeBtn}) {
+        b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
     auto* lay = new QVBoxLayout(&dlg);
     lay->addWidget(edit);
     lay->addWidget(search);
     lay->addWidget(info);
-    lay->addWidget(action);
+    auto* row = new QHBoxLayout;
+    row->addWidget(add);
+    row->addWidget(accept);
+    row->addWidget(rejectBtn);
+    row->addWidget(closeBtn);
+    lay->addLayout(row);
+    // 0 只显示关闭；1 添加好友和关闭；2 同意、拒绝和关闭
+    auto showRow = [&](int mode) {
+        add->setVisible(mode == 1);
+        accept->setVisible(mode == 2);
+        rejectBtn->setVisible(mode == 2);
+    };
+    showRow(0);
     quint64 target = 0;
     int relation = 255;
     connect(search, &QPushButton::clicked, this, [this, edit] { session_->searchUser(edit->text().trimmed()); });
+    connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
     connect(session_, &Session::searchResult, &dlg, [&](int rel, quint64 id, const QString& name) {
         target = id;
         relation = rel;
-        action->setEnabled(false);
-        action->setText("添加好友");
         if (rel == 255) info->setText("没有这个用户");
         else if (rel == 4) info->setText("不能添加自己");
         else if (rel == 3) info->setText(name + " 已是好友");
-        else if (rel == 1) {
-            info->setText("已发送请求");
-            action->setText("已发送请求");
-        } else if (rel == 2) {
-            info->setText(name + " 请求添加你");
-            action->setText("同意");
-            action->setEnabled(true);
-        } else {
-            info->setText(name);
-            action->setEnabled(true);
-        }
+        else if (rel == 1) info->setText("已发送请求");
+        else if (rel == 2) info->setText(name + " 请求添加你");
+        else info->setText(name);
+        showRow(rel == 2 ? 2 : 1);
     });
-    connect(action, &QPushButton::clicked, &dlg, [&] {
-        if (relation == 2) session_->respondFriend(target, true);
-        else session_->requestFriend(target);
-        action->setEnabled(false);
-        action->setText("已发送请求");
+    connect(add, &QPushButton::clicked, &dlg, [&] {
+        if (relation != 0 || target == 0) return;
+        session_->requestFriend(target);
         info->setText("已发送请求");
+        relation = 1;
+    });
+    connect(accept, &QPushButton::clicked, &dlg, [&] {
+        if (relation != 2 || target == 0) return;
+        session_->respondFriend(target, true);
+        info->setText("已同意");
+        relation = 3;
+        showRow(1);
+    });
+    connect(rejectBtn, &QPushButton::clicked, &dlg, [&] {
+        if (relation != 2 || target == 0) return;
+        session_->respondFriend(target, false);
+        info->setText("已拒绝");
+        relation = 0;
+        showRow(1);
     });
     dlg.exec();
 }

@@ -423,7 +423,7 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
             if (!db.add_request(uid, to, err)) { fail("friend", err); return; }
             Database::User me;
             db.user_by_id(uid, me);
-            notify_system(to, me.username + " 请求添加你为好友");
+            notify_system(to, me.username + " 请求添加你为好友，请在「加好友」里搜索该用户名并同意或拒绝");
             send_frame_to(fd, gen, MsgType::FriendRequest, std::string());
             return;
         }
@@ -444,6 +444,7 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
                 notify_system(uid, "你已添加 " + other.username + " 为好友");
                 notify_system(requester, me.username + " 已同意你的好友申请");
             } else {
+                notify_system(uid, "你已拒绝 " + other.username + " 的好友申请");
                 notify_system(requester, me.username + " 拒绝了你的好友申请");
             }
             send_to_user(uid, conv_list_frame(uid));

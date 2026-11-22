@@ -540,6 +540,15 @@ function askText(title, placeholder) {
     });
 }
 
+// 登录页按回车等于点「登录」。焦点在「注册」上时仍走按钮自己的点击。
+document.querySelector('#auth').addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter') return;
+    if (auth.classList.contains('screen-off')) return;
+    if (ev.target.id === 'reg' || ev.target.id === 'login') return;
+    ev.preventDefault();
+    document.querySelector('#login').click();
+});
+
 document.querySelector('#reg').addEventListener('click', async () => {
     userName = document.querySelector('#user').value;
     password = document.querySelector('#pass').value;
@@ -607,46 +616,58 @@ document.querySelector('#composer').addEventListener('submit', async (ev) => {
 
 document.querySelector('#addFriend').addEventListener('click', () => {
     const info = document.querySelector('#finfo');
-    const action = document.querySelector('#faction');
+    const add = document.querySelector('#fadd');
+    const accept = document.querySelector('#faccept');
+    const reject = document.querySelector('#freject');
     document.querySelector('#fname').value = '';
     info.textContent = '输入对方的完整用户名';
-    action.disabled = true;
-    action.textContent = '添加好友';
+    // 0 只显示关闭；1 添加好友和关闭；2 同意、拒绝和关闭
+    const showRow = (mode) => {
+        add.classList.toggle('screen-off', mode !== 1);
+        accept.classList.toggle('screen-off', mode !== 2);
+        reject.classList.toggle('screen-off', mode !== 2);
+    };
+    showRow(0);
     let target = 0n;
     let relation = 255;
     onSearch = (rel, id, name) => {
         target = id;
         relation = rel;
-        action.disabled = true;
-        action.textContent = '添加好友';
         if (rel === 255) info.textContent = '没有这个用户';
         else if (rel === 4) info.textContent = '不能添加自己';
         else if (rel === 3) info.textContent = name + ' 已是好友';
-        else if (rel === 1) {
-            info.textContent = '已发送请求';
-            action.textContent = '已发送请求';
-        } else if (rel === 2) {
-            info.textContent = name + ' 请求添加你';
-            action.textContent = '同意';
-            action.disabled = false;
-        } else {
-            info.textContent = name;
-            action.disabled = false;
-        }
+        else if (rel === 1) info.textContent = '已发送请求';
+        else if (rel === 2) info.textContent = name + ' 请求添加你';
+        else info.textContent = name;
+        showRow(rel === 2 ? 2 : 1);
     };
-    action.onclick = () => {
+    add.onclick = () => {
+        if (relation !== 0 || target === 0n) return;
         const w = writer();
-        if (relation === 2) {
-            w.u64(target);
-            w.u8(1);
-            sendFrame(MsgType.FriendRespond, w.take());
-        } else {
-            w.u64(target);
-            sendFrame(MsgType.FriendRequest, w.take());
-        }
-        action.disabled = true;
-        action.textContent = '已发送请求';
+        w.u64(target);
+        sendFrame(MsgType.FriendRequest, w.take());
         info.textContent = '已发送请求';
+        relation = 1;
+    };
+    accept.onclick = () => {
+        if (relation !== 2 || target === 0n) return;
+        const w = writer();
+        w.u64(target);
+        w.u8(1);
+        sendFrame(MsgType.FriendRespond, w.take());
+        info.textContent = '已同意';
+        relation = 3;
+        showRow(1);
+    };
+    reject.onclick = () => {
+        if (relation !== 2 || target === 0n) return;
+        const w = writer();
+        w.u64(target);
+        w.u8(0);
+        sendFrame(MsgType.FriendRespond, w.take());
+        info.textContent = '已拒绝';
+        relation = 0;
+        showRow(1);
     };
     friendDlg.showModal();
 });
