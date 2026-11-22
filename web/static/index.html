@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>聊天</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="auth">
+    <h1>聊天</h1>
+    <input id="user" placeholder="用户名" autocomplete="username">
+    <input id="pass" type="password" placeholder="密码" autocomplete="current-password">
+    <div class="row">
+      <button id="reg" type="button">注册</button>
+      <button id="login" type="button">登录</button>
+    </div>
+    <p id="authHint"></p>
+  </section>
+
+  <section id="main" class="screen-off">
+    <header>
+      <button id="back" type="button">会话</button>
+      <h1 id="title">聊天</h1>
+    </header>
+    <div id="body">
+      <aside id="list">
+        <button id="addFriend" type="button">加好友</button>
+        <ul id="convs"></ul>
+      </aside>
+      <section id="talk">
+        <div class="tools">
+          <button id="delFriend" type="button">删除好友</button>
+          <button id="makeGroup" type="button">建群</button>
+          <button id="invite" type="button">邀请</button>
+          <button id="leave" type="button">退出群</button>
+          <button id="hide" type="button">删除这条</button>
+        </div>
+        <input id="search" placeholder="搜索当前会话（整段包含）">
+        <ul id="msgs"></ul>
+        <form id="composer">
+          <input id="text" placeholder="输入消息">
+          <button type="submit">发送</button>
+        </form>
+        <p id="status"></p>
+      </section>
+    </div>
+  </section>
+
+  <dialog id="friend">
+    <input id="fname" placeholder="完整用户名">
+    <div class="row">
+      <button id="fsearch" type="button">搜索</button>
+    </div>
+    <p id="finfo">输入对方的完整用户名</p>
+    <div class="row">
+      <button id="faction" type="button" disabled>添加好友</button>
+      <button id="fclose" type="button">关闭</button>
+    </div>
+  </dialog>
+
+  <dialog id="ask">
+    <form method="dialog">
+      <p id="askTitle"></p>
+      <input id="askInput">
+      <div class="row">
+        <button id="askCancel" type="button">取消</button>
+        <button id="askOk" value="ok" type="submit">确定</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

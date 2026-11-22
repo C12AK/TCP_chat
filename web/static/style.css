@@ -1,0 +1,151 @@
+:root {
+    color: #1c1b19;
+    background: #f4f1ea;
+    font-family: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; }
+
+body {
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button, input {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    min-height: 44px;
+    border: 0;
+    border-radius: 10px;
+    padding: 0 14px;
+    background: #1f4e79;
+    color: #fff;
+}
+
+button:disabled { background: #b7b1a6; }
+
+input {
+    min-height: 44px;
+    width: 100%;
+    border: 1px solid #d5cfc3;
+    border-radius: 10px;
+    padding: 0 12px;
+    background: #fff;
+    font-size: 16px;
+}
+
+#auth, #main { height: 100dvh; }
+
+/* 登录页和聊天页都写了 display:flex，会盖过 hidden。用这条强制收起。 */
+.screen-off { display: none !important; }
+
+#auth {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 24px;
+}
+
+#auth h1 { margin: 0 0 8px; font-size: 28px; }
+
+.row { display: flex; gap: 8px; }
+
+.row button { flex: 1; }
+
+#authHint, #status { min-height: 1.4em; margin: 0; color: #6b645b; }
+
+#main { display: flex; flex-direction: column; }
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #fff;
+    border-bottom: 1px solid #e4dfd4;
+}
+
+header h1 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#back { display: none; background: transparent; color: #1f4e79; padding: 0 8px; }
+
+#body { flex: 1; display: flex; min-height: 0; }
+
+#list, #talk { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+#list { width: 280px; background: #fff; border-right: 1px solid #e4dfd4; }
+
+#list > button, #search { margin: 8px; width: calc(100% - 16px); }
+
+#talk { flex: 1; }
+
+.tools {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 8px;
+}
+
+.tools button { background: #efeae1; color: #1c1b19; flex: 0 0 auto; }
+
+#convs, #msgs { list-style: none; margin: 0; padding: 0; overflow: auto; }
+
+#convs { flex: 1; }
+
+#convs button {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: inherit;
+    border-radius: 0;
+}
+
+#convs button.on { background: #e7eef6; }
+
+#msgs { flex: 1; padding: 8px; }
+
+#msgs li {
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    background: #fff;
+    border-radius: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+#msgs li.sel { outline: 2px solid #1f4e79; }
+
+#composer { display: flex; gap: 8px; padding: 8px; }
+
+#composer input { flex: 1; }
+
+#status { padding: 0 12px 8px; }
+
+dialog {
+    border: 0;
+    border-radius: 14px;
+    padding: 16px;
+    width: min(420px, calc(100vw - 32px));
+}
+
+dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+
+dialog p { margin: 0 0 8px; }
+
+dialog .row { margin-top: 12px; }
+
+@media (max-width: 800px) {
+    #back { display: inline-flex; }
+    #list { width: auto; border-right: 0; }
+    #main.mode-list #talk { display: none; }
+    #main.mode-talk #list { display: none; }
+    #body { flex-direction: column; }
+}

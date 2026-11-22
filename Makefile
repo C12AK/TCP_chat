@@ -1,7 +1,10 @@
 # ============ C++（服务端） ============
 CXX = g++-13
 CXXFLAGS = -std=c++23 -Wno-deprecated-declarations -O2 -MMD -MP
-LDFLAGS = -lssl -lcrypto -lpthread /usr/lib/x86_64-linux-gnu/libsqlite3.so.0
+# 这台电脑上没有 sqlite 的开发包，所以默认直接链这个文件。
+# 容器里 CPU 架构不同，库不在这条路径上，构建时用 SQLITE_LIB= 指到实际文件。
+SQLITE_LIB ?= /usr/lib/x86_64-linux-gnu/libsqlite3.so.0
+LDFLAGS = -lssl -lcrypto -lpthread $(SQLITE_LIB)
 INCLUDES = -Icommon -Iserver
 
 COMMON_SRCS = common/aes.cpp common/protocol.cpp common/net.cpp common/log.cpp common/pass.cpp common/e2e.cpp

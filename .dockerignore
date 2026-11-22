@@ -1,0 +1,17 @@
+.git
+.cursor
+.MyFiles
+qt_client
+web
+data
+logs
+srv
+**/*.o
+**/*.d
+**/*.db
+**/*.db-journal
+**/*.db-wal
+**/*.db-shm
+tests/unit_tests
+tests/integration_tests
+tests/bench/server_bench

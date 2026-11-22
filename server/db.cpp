@@ -172,7 +172,7 @@ bool Database::register_user(const std::string& username, const std::string& pas
     int rc = sqlite3_step(st);
     sqlite3_finalize(st);
     if (rc == SQLITE_CONSTRAINT) {
-        err = "用户名已被占用"; // username 有 UNIQUE
+        err = "用户名已存在"; // username 有 UNIQUE
         return false;
     }
     if (rc != SQLITE_DONE) {

@@ -84,7 +84,7 @@ static void test_db() {
     std::string err;
     CHECK(db.register_user("alice", "pw", pub_a, a, err));
     CHECK(!db.register_user("alice", "pw", pub_a, b, err));
-    CHECK(err == "用户名已被占用");
+    CHECK(err == "用户名已存在");
     CHECK(db.register_user("bob", "pw", pub_b, b, err));
     Database::User u;
     CHECK(db.verify_login("alice", "pw", u, err) && u.id == a);

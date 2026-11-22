@@ -1,0 +1,41 @@
+# 在正在使用的那台机器上构建。云主机是 x86，就在云上执行这些命令；Mac 是 ARM，就在 Mac 上执行。
+# 默认只起服务端和网页端。测试用另一份镜像，不在这次启动里。
+# 网页：https://这台机器的地址:8081  （自签证书，浏览器会提示，点继续）
+# 原来的窗口程序仍然直接连 8080。
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - srv-data:/app/data
+      - srv-logs:/app/logs
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      TCPCHAT_UPSTREAM: server:8080
+    volumes:
+      - web-cert:/app/cert
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: tests/Dockerfile
+
+volumes:
+  srv-data:
+  srv-logs:
+  web-cert:
