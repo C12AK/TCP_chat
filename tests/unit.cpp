@@ -113,6 +113,9 @@ static void test_db() {
     auto rows = db.sync_for(b, 0, 10);
     CHECK(rows.size() == 1 && rows[0].ciphertext == "cipher-b");
     CHECK(db.set_read(b, conv, msg));
+    auto told = db.senders_up_to(conv, msg, b);
+    CHECK(told.size() == 1 && told[0] == a);
+    CHECK(db.senders_up_to(conv, msg, a).empty());
 
     uint64_t gone = 0;
     CHECK(db.delete_friend(a, b, gone) && gone == conv);

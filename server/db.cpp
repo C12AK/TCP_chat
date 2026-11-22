@@ -491,6 +491,22 @@ bool Database::set_read(uint64_t user_id, uint64_t conv_id, uint64_t msg_id) {
     return rc == SQLITE_DONE;
 }
 
+// 编号不超过 msg_id 的消息，发送者里去掉正在读的这个人。同一个人只出现一次。
+std::vector<uint64_t> Database::senders_up_to(uint64_t conv_id, uint64_t msg_id, uint64_t except_user) {
+    std::lock_guard lock(mu);
+    std::vector<uint64_t> ids;
+    sqlite3_stmt* st = nullptr;
+    sqlite3_prepare_v2(db,
+                       "SELECT DISTINCT sender_id FROM messages WHERE conv_id=? AND id<=? AND sender_id!=?",
+                       -1, &st, nullptr);
+    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+    sqlite3_bind_int64(st, 2, static_cast<long long>(msg_id));
+    sqlite3_bind_int64(st, 3, static_cast<long long>(except_user));
+    while (sqlite3_step(st) == SQLITE_ROW) ids.push_back(static_cast<uint64_t>(sqlite3_column_int64(st, 0)));
+    sqlite3_finalize(st);
+    return ids;
+}
+
 // 按完整用户名查人，并把和自己的关系写入 relation：0 无，1 已申请，2 待我处理，3 好友，4 自己。
 // 内部还会调用同样加锁的查询，所以 mu 用的是递归锁。
 bool Database::search_user(uint64_t self, const std::string& username, User& out, int& relation) {

@@ -2,6 +2,8 @@
 
 #include <QDir>
 
+#include <algorithm>
+
 // 关掉本机库。
 Store::~Store() {
     if (db) sqlite3_close(db);
@@ -40,6 +42,7 @@ void Store::bindAck(quint64 nonce, quint64 msgId) {
         QString body = QString::fromUtf8(reinterpret_cast<const char*>(sqlite3_column_text(st, 1)));
         sqlite3_finalize(st);
         if (!hasMessage(msgId)) upsert(msgId, conv, 0, 0, body); // sender 0 在界面上显示成「我」
+        applyEarly(conv, msgId);
         sqlite3_prepare_v2(db, "DELETE FROM pending WHERE nonce=?", -1, &st, nullptr);
         sqlite3_bind_int64(st, 1, static_cast<long long>(nonce));
         sqlite3_step(st);
@@ -71,10 +74,16 @@ void Store::upsert(quint64 msgId, quint64 convId, quint64 senderId, quint64 ts, 
     sqlite3_bind_text(st, 5, b.constData(), b.size(), SQLITE_TRANSIENT);
     sqlite3_step(st);
     sqlite3_finalize(st);
+    applyEarly(convId, msgId);
 }
 
-// 把状态往上升。后到的「送达」不会把已经写成「已读」的行盖回去。
+// 把状态往上升。后到的「送达」不会把已经写成「已读」的行盖回去。正文还没到就先记下。
 void Store::setStatus(quint64 msgId, int status) {
+    if (!hasMessage(msgId)) {
+        int prev = earlyStatus_.value(msgId, 0);
+        if (status > prev) earlyStatus_.insert(msgId, status);
+        return;
+    }
     sqlite3_stmt* st = nullptr;
     sqlite3_prepare_v2(db, "UPDATE msgs SET status=? WHERE msg_id=? AND status<?", -1, &st, nullptr);
     sqlite3_bind_int64(st, 1, status);
@@ -82,6 +91,29 @@ void Store::setStatus(quint64 msgId, int status) {
     sqlite3_bind_int64(st, 3, status);
     sqlite3_step(st);
     sqlite3_finalize(st);
+}
+
+// 回执先到、正文后到时，把先记下的送达或已读补到这一行上。
+void Store::applyEarly(quint64 convId, quint64 msgId) {
+    int want = 1;
+    if (earlyStatus_.contains(msgId)) {
+        want = std::max(want, earlyStatus_.value(msgId));
+        earlyStatus_.remove(msgId);
+    }
+    if (readUpto_.contains(convId) && msgId <= readUpto_.value(convId)) want = std::max(want, 3);
+    if (want > 1) setStatus(msgId, want);
+}
+
+// 已读回执只带一条编号。这一条以及同一会话里更早的消息都算看过，状态仍只往上升。
+void Store::setReadUpTo(quint64 convId, quint64 msgId) {
+    sqlite3_stmt* st = nullptr;
+    sqlite3_prepare_v2(db, "UPDATE msgs SET status=3 WHERE conv_id=? AND msg_id<=? AND status<3", -1, &st, nullptr);
+    sqlite3_bind_int64(st, 1, static_cast<long long>(convId));
+    sqlite3_bind_int64(st, 2, static_cast<long long>(msgId));
+    sqlite3_step(st);
+    sqlite3_finalize(st);
+    quint64 prev = readUpto_.value(convId, 0);
+    if (msgId > prev) readUpto_.insert(convId, msgId);
 }
 
 // 本机不再显示这条。服务器上的密文还在，msgs 里的行也还在，所以补拉不会把它画回来。

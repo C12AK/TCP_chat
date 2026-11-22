@@ -27,6 +27,8 @@ function openDb(userId) {
 // 本机记录。id 用十进制字符串当键，读写时再变回 bigint。
 export function createStore() {
     let db = null;
+    const earlyStatus = new Map(); // 正文还没入库时先到的状态
+    const readUpto = new Map();    // 会话 -> 已经看过的最大消息编号
 
     function store(name, mode) {
         return db.transaction(name, mode).objectStore(name);
@@ -62,6 +64,8 @@ export function createStore() {
             if (!row) return;
             if (!(await this.hasMessage(msgId))) {
                 await this.upsert(msgId, BigInt(row.convId), 0n, 0n, row.body);
+            } else {
+                await this.applyEarly(BigInt(row.convId), msgId);
             }
             await done(store('pending', 'readwrite').delete(key));
         },
@@ -72,28 +76,63 @@ export function createStore() {
             return !!v;
         },
 
-        // 插入一条已解开的正文。已有同一 id 则不覆盖。
+        // 插入一条已解开的正文。已有同一 id 则不覆盖。回执若先到，这里补上。
         async upsert(msgId, convId, senderId, ts, body) {
             const key = msgId.toString();
             const old = await done(store('msgs', 'readonly').get(key));
-            if (old) return;
-            await done(store('msgs', 'readwrite').put({
-                msgId: key,
-                convId: convId.toString(),
-                senderId: senderId.toString(),
-                ts: ts.toString(),
-                body,
-                status: 1,
-            }, key));
+            if (!old) {
+                await done(store('msgs', 'readwrite').put({
+                    msgId: key,
+                    convId: convId.toString(),
+                    senderId: senderId.toString(),
+                    ts: ts.toString(),
+                    body,
+                    status: 1,
+                }, key));
+            }
+            await this.applyEarly(convId, msgId);
         },
 
-        // 把状态往上升。后到的「送达」不会把已经写成「已读」的行盖回去。
+        // 已读回执只带一条编号。这一条以及同一会话里更早的消息都标成已读，状态仍只往上升。
+        async setReadUpTo(convId, msgId) {
+            const conv = convId.toString();
+            const limit = msgId;
+            const prev = readUpto.get(conv) || 0n;
+            if (limit > prev) readUpto.set(conv, limit);
+            const rows = await done(store('msgs', 'readonly').getAll());
+            for (const row of rows) {
+                if (row.convId !== conv || row.status >= 3) continue;
+                if (BigInt(row.msgId) > limit) continue;
+                row.status = 3;
+                await done(store('msgs', 'readwrite').put(row, row.msgId));
+            }
+        },
+
+        // 把状态往上升。后到的「送达」不会把已经写成「已读」的行盖回去。正文还没到就先记下。
         async setStatus(msgId, status) {
             const key = msgId.toString();
             const row = await done(store('msgs', 'readonly').get(key));
-            if (!row || row.status >= status) return;
+            if (!row) {
+                const prev = earlyStatus.get(key) || 0;
+                if (status > prev) earlyStatus.set(key, status);
+                return;
+            }
+            if (row.status >= status) return;
             row.status = status;
             await done(store('msgs', 'readwrite').put(row, key));
+        },
+
+        // 回执先到、正文后到时，把先记下的送达或已读补到这一行上。
+        async applyEarly(convId, msgId) {
+            const key = msgId.toString();
+            let want = 1;
+            if (earlyStatus.has(key)) {
+                want = Math.max(want, earlyStatus.get(key));
+                earlyStatus.delete(key);
+            }
+            const lim = readUpto.get(convId.toString());
+            if (lim !== undefined && msgId <= lim) want = Math.max(want, 3);
+            if (want > 1) await this.setStatus(msgId, want);
         },
 
         // 本机不再显示这条。服务器上的密文还在，所以补拉不会把它画回来。

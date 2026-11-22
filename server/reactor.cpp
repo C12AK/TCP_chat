@@ -359,7 +359,7 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
             return;
         }
 
-        // 回执：已读记下游标；两种回执都转给原发送者（对方不在线就只记已读）
+        // 送达只转给这一条的发送者。已读则告诉这个位置之前每条消息的发送者，对方才能把更早的句子也标成已读。
         if (type == MsgType::Receipt) {
             R r(payload);
             uint8_t kind = 0;
@@ -371,6 +371,17 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
             uint64_t conv2 = 0, sender = 0;
             if (!db.message_info(msg, conv2, sender)) {
                 log_error(std::format("chat 失败 uid={} conv={} nonce=0 msg={} 没有这条消息", uid, conv, msg));
+                return;
+            }
+            if (kind == 2) {
+                for (uint64_t who : db.senders_up_to(conv2, msg, uid)) {
+                    W w;
+                    w.u8(kind);
+                    w.u64(conv2);
+                    w.u64(msg);
+                    w.u64(uid);
+                    send_to_user(who, build_frame(MsgType::Receipt, w.take()));
+                }
                 return;
             }
             W w;

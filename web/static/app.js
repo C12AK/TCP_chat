@@ -140,16 +140,19 @@ async function refreshConvs() {
     await resendPending();
 }
 
-// 打开会话时，若服务器名单里的最新 id 比已读位置新，就发已读回执。
-function markRead(c) {
-    if (c.latest > c.lastRead) {
-        const w = writer();
-        w.u8(2);
-        w.u64(c.id);
-        w.u64(c.latest);
-        sendFrame(MsgType.Receipt, w.take());
-        c.lastRead = c.latest;
-    }
+// 正在看这个会话时，已读推到本机已经显示出的最大编号。名单上的最新编号更靠后时也用那个。
+// 这条连接里每个位置只交一次。已经记过的已读也要再交，服务器才会去通知更早消息的发送者。
+function markRead(c, seen) {
+    const upto = seen > c.latest ? seen : c.latest;
+    if (upto === 0n) return;
+    if (c.readSent !== undefined && c.readSent >= upto) return;
+    const w = writer();
+    w.u8(2);
+    w.u64(c.id);
+    w.u64(upto);
+    sendFrame(MsgType.Receipt, w.take());
+    c.lastRead = upto;
+    c.readSent = upto;
 }
 
 // 成员 id 对应的显示名。自己和发送者 0 都显示成「我」。
@@ -164,14 +167,24 @@ async function refreshMessages() {
     const c = currentConv();
     msgsEl.replaceChildren();
     if (!c) return;
-    markRead(c);
     const rows = await store.load(c.id, searchEl.value);
+    let seen = 0n;
+    for (const m of rows) {
+        if (!m.pending && m.msgId > seen) seen = m.msgId;
+    }
+    markRead(c, seen);
+    let readThrough = 0n; // 自己的消息里，已读编号最大的那条。更早的也算看过
+    for (const m of rows) {
+        const mine = m.senderId === selfId || m.senderId === 0n;
+        if (mine && !m.pending && m.status >= 3 && m.msgId > readThrough) readThrough = m.msgId;
+    }
     for (const m of rows) {
         const li = document.createElement('li');
+        const mine = m.senderId === selfId || m.senderId === 0n;
         let tail = '';
         if (m.pending) tail = '（发送中）';
-        else if ((m.senderId === selfId || m.senderId === 0n) && m.status >= 3) tail = '（已读）';
-        else if ((m.senderId === selfId || m.senderId === 0n) && m.status >= 2) tail = '（已送达）';
+        else if (mine && (m.status >= 3 || (readThrough > 0n && m.msgId <= readThrough))) tail = '（已读）';
+        else if (mine && m.status >= 2) tail = '（已送达）';
         li.textContent = whoName(c, m.senderId) + ': ' + m.body + tail;
         if (!m.pending) li.dataset.id = m.msgId.toString();
         if (li.dataset.id && li.dataset.id === selectedMsg) li.classList.add('sel');
@@ -369,7 +382,8 @@ function handle(frame) {
         const id = r.u64();
         if (kind === null || conv === null || id === null) return;
         enqueue(async () => {
-            await store.setStatus(id, kind === 2 ? 3 : 2);
+            if (kind === 2) await store.setReadUpTo(conv, id);
+            else await store.setStatus(id, 2);
             await refreshMessages();
         });
         return;

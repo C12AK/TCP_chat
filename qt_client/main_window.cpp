@@ -87,8 +87,8 @@ MainWindow::MainWindow(QWidget* parent, Session* session, quint64 selfId, const 
         store_.bindAck(nonce, id);
         refreshMessages();
     });
-    connect(session_, &Session::receiptArrived, this, [this](quint8 kind, quint64, quint64 msgId, quint64) {
-        if (kind == 2) store_.setStatus(msgId, 3);
+    connect(session_, &Session::receiptArrived, this, [this](quint8 kind, quint64 convId, quint64 msgId, quint64) {
+        if (kind == 2) store_.setReadUpTo(convId, msgId);
         else store_.setStatus(msgId, 2);
         refreshMessages();
     });
@@ -143,9 +143,15 @@ void MainWindow::refreshConvs() {
     resendPending();
 }
 
-// 打开会话时，若还有未读，就把已读回执推到当前列表里的最新消息 id。
-void MainWindow::markRead(const ConvInfo& c) {
-    if (c.latest > c.lastRead) session_->sendReceipt(2, c.id, c.latest);
+// 正在看这个会话时，把已读回执推到本机已经显示出的最大消息编号。
+// 即使服务器上的已读位置已经到这里，这条连接里也要再交一次，好让更早消息的发送者收到。
+void MainWindow::markRead(const ConvInfo& c, quint64 seen) {
+    quint64 upto = c.latest > seen ? c.latest : seen;
+    if (upto == 0) return;
+    if (readSentConv_ == c.id && readSent_ >= upto) return;
+    session_->sendReceipt(2, c.id, upto);
+    readSentConv_ = c.id;
+    readSent_ = upto;
 }
 
 // 从本机库读出当前会话的正文，并顺手发出已读回执。
@@ -153,19 +159,29 @@ void MainWindow::refreshMessages() {
     msgList_->clear();
     const auto* c = currentConv();
     if (!c) return;
-    markRead(*c);
     if (c->kind == 1 && c->owner == selfId_) leaveBtn_->setText("解散群");
     else leaveBtn_->setText("退出群");
     auto rows = store_.load(c->id, search_->text());
+    quint64 seen = 0;
+    for (const auto& m : rows) {
+        if (!m.pending && m.msgId > seen) seen = m.msgId;
+    }
+    markRead(*c, seen);
+    quint64 readThrough = 0; // 自己的消息里，已读编号最大的那条。更早的也算看过
+    for (const auto& m : rows) {
+        if ((m.senderId == selfId_ || m.senderId == 0) && !m.pending && m.status >= 3 && m.msgId > readThrough)
+            readThrough = m.msgId;
+    }
     for (const auto& m : rows) {
         QString who = (m.senderId == selfId_ || m.senderId == 0) ? "我" : QString::number(m.senderId);
         for (const auto& mem : c->members) {
             if (mem.id == m.senderId) who = mem.name;
         }
+        bool mine = m.senderId == selfId_ || m.senderId == 0;
         QString tail;
         if (m.pending) tail = "（发送中）";
-        else if (m.senderId == selfId_ && m.status >= 3) tail = "（已读）";   // 状态只升不降，已读覆盖送达
-        else if (m.senderId == selfId_ && m.status >= 2) tail = "（已送达）";
+        else if (mine && (m.status >= 3 || (readThrough > 0 && m.msgId <= readThrough))) tail = "（已读）"; // 状态只升不降，已读覆盖送达
+        else if (mine && m.status >= 2) tail = "（已送达）";
         msgList_->addItem(who + ": " + m.body + tail);
         msgList_->item(msgList_->count() - 1)->setData(Qt::UserRole, QVariant::fromValue(m.msgId)); // 本机删除时从这里取消息 id
     }

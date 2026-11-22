@@ -74,6 +74,9 @@ class Database {
 
     bool set_read(uint64_t user_id, uint64_t conv_id, uint64_t msg_id); // 只把已读位置往更大的 id 推
 
+    // 这个会话里编号不超过 msg_id、且不是 except_user 的发送者。已读要通知到他们。
+    std::vector<uint64_t> senders_up_to(uint64_t conv_id, uint64_t msg_id, uint64_t except_user);
+
     bool message_info(uint64_t msg_id, uint64_t& conv_id, uint64_t& sender_id);
 
     // 精确用户名。relation: 0 没有  1 已申请  2 对方申请了我  3 已是好友  4 是自己

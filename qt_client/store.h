@@ -3,6 +3,7 @@
 
 #include "sqlite3_min.h"
 
+#include <QHash>
 #include <QString>
 #include <QVector>
 #include <cstdint>
@@ -30,13 +31,18 @@ class Store {
     bool hasMessage(quint64 msgId) const;                                         // Push 和补拉可能各来一次，用来去重
     void upsert(quint64 msgId, quint64 convId, quint64 senderId, quint64 ts, const QString& body);
     void setStatus(quint64 msgId, int status);                                    // 1 已入库  2 已送达  3 已读
+    void setReadUpTo(quint64 convId, quint64 msgId);                              // 该会话里编号不超过 msgId 的消息都标成已读
     void hide(quint64 msgId);                                                     // 只从本机列表藏掉，服务器上的密文还在
     QVector<LocalMsg> load(quint64 convId, const QString& needle) const;          // needle 非空时做整段包含
     QVector<LocalMsg> allPending() const;                                         // 还停在「发送中」的全部草稿，重连后用原编号再交
     quint64 maxId() const;                                                        // 上线补拉的起点
 
   private:
+    void applyEarly(quint64 convId, quint64 msgId); // 回执先到、正文后到时，把先记下的状态补上
+
     sqlite3* db = nullptr;
+    QHash<quint64, int> earlyStatus_;  // 正文还没入库时先到的送达/已读
+    QHash<quint64, quint64> readUpto_; // 会话 -> 已经看过的最大消息编号
 };
 
 #endif
