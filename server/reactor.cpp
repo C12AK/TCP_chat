@@ -53,7 +53,7 @@ std::string err_frame(const std::string& s) {
 }  // namespace
 
 // 建立监听套接字、epoll 和用来叫醒自己的 eventfd，并启动线程池。
-Reactor::Reactor(int port, Database& db, std::size_t workers, int idle_ms, int queue_cap)
+Reactor::Reactor(int port, Database& db, int workers, int idle_ms, int queue_cap)
     : port(port), db(db), idle_ms(idle_ms), queue_cap(queue_cap), pool(workers) {
     listen_sock = make_listen_socket(port, 4096);
     if (listen_sock < 0) throw std::runtime_error(std::format("listen: {}", std::strerror(errno)));
@@ -72,8 +72,9 @@ Reactor::Reactor(int port, Database& db, std::size_t workers, int idle_ms, int q
     epoll_ctl(epfd, EPOLL_CTL_ADD, wake_fd, &ev);
 }
 
-// 关掉 eventfd、监听套接字、还在表里的连接和 epoll。线程池随后会把剩余任务跑完。
+// 先等线程池处理完剩余任务，再关 eventfd、监听套接字、连接和 epoll。
 Reactor::~Reactor() {
+    pool.shutdown(); // 必须先等所有捕获 this 的任务结束，再销毁资源和队列
     if (wake_fd >= 0) close(wake_fd);
     if (listen_sock >= 0) close(listen_sock);
     for (auto& [fd, _] : conns) close(fd);
@@ -200,7 +201,7 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         int fd = c.fd;
         int gen = c.gen;
         bool is_reg = type == MsgType::Register;
-        pool.enqueue([this, fd, gen, user, pass, pub, is_reg] {
+        bool accepted = pool.enqueue([this, fd, gen, user, pass, pub, is_reg] {
             Action a;
             a.fd = fd;
             a.gen = gen;
@@ -237,6 +238,10 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
             }
             post_action(std::move(a));
         });
+        if (!accepted) {
+            log_error("auth 失败 线程池队列已满");
+            reply_queue_busy(c, type, payload, "服务繁忙，请稍后再试");
+        }
         return;
     }
 
@@ -262,7 +267,7 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
     std::string username = c.username;
     int fd = c.fd;
     int gen = c.gen;
-    pool.enqueue([this, type, payload, uid, username, fd, gen] {
+    bool accepted = pool.enqueue([this, type, payload, uid, username, fd, gen] {
         // 下面任何一条 return 离开时，都把这个用户占用的写库名额还回去
         struct Guard {
             Reactor* self;
@@ -534,6 +539,27 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
 
         fail("reactor", "不认识的请求");
     });
+    if (!accepted) {
+        release_user(uid);
+        log_error(std::format("queue 失败 uid={} type={} 线程池队列已满", uid, static_cast<unsigned>(type)));
+        reply_queue_busy(c, type, payload, "服务繁忙，请稍后再试");
+    }
+}
+
+// 队列满或线程池正在关停时，明确告诉客户端这次请求没有进入处理队列。
+void Reactor::reply_queue_busy(Connection& c, MsgType type, const std::string& payload,
+                               const std::string& reason) {
+    W w;
+    w.str(reason);
+    if (type == MsgType::ChatSend) {
+        uint64_t conv = 0, nonce = 0;
+        R peek(payload);
+        peek.u64(conv);
+        peek.u64(nonce);
+        w.u64(nonce);
+        w.u64(0);
+    }
+    enqueue_frame(c, build_frame(MsgType::QueueBusy, w.take()));
 }
 
 // 组装带版本号的会话列表。版本只增，客户端丢掉不比本地新的那一份。

@@ -139,7 +139,6 @@ bool Database::exec(const char* sql) {
 // 校验用户名、口令和公钥，写入 users，并给这个用户建一条系统会话。失败原因放进 err。
 bool Database::register_user(const std::string& username, const std::string& password,
                              const std::string& pubkey, uint64_t& out_id, std::string& err) {
-    std::lock_guard lock(mu);
     if (username.empty() || username.size() > 500 || username == "系统") {
         err = "用户名不合法";
         return false;
@@ -159,6 +158,7 @@ bool Database::register_user(const std::string& username, const std::string& pas
         return false;
     }
 
+    std::lock_guard lock(mu);
     sqlite3_stmt* st = nullptr;
     sqlite3_prepare_v2(db,
                        "INSERT INTO users(username, pass_salt, pass_hash, pubkey, created_ms)"
@@ -187,23 +187,26 @@ bool Database::register_user(const std::string& username, const std::string& pas
 // 按用户名取出盐和哈希并核对。系统账号一律失败，且不区分「没有此人」和「口令错」。
 bool Database::verify_login(const std::string& username, const std::string& password,
                             User& out, std::string& err) {
-    std::lock_guard lock(mu);
-    sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(db, "SELECT id, username, pass_salt, pass_hash, pubkey FROM users WHERE username=?",
-                       -1, &st, nullptr);
-    sqlite3_bind_text(st, 1, username.data(), static_cast<int>(username.size()), SQLITE_TRANSIENT);
-    int rc = sqlite3_step(st);
-    if (rc != SQLITE_ROW) {
+    std::string salt, hash;
+    {
+        std::lock_guard lock(mu);
+        sqlite3_stmt* st = nullptr;
+        sqlite3_prepare_v2(db, "SELECT id, username, pass_salt, pass_hash, pubkey FROM users WHERE username=?",
+                           -1, &st, nullptr);
+        sqlite3_bind_text(st, 1, username.data(), static_cast<int>(username.size()), SQLITE_TRANSIENT);
+        int rc = sqlite3_step(st);
+        if (rc != SQLITE_ROW) {
+            sqlite3_finalize(st);
+            err = "用户名或密码错误";
+            return false;
+        }
+        out.id = static_cast<uint64_t>(sqlite3_column_int64(st, 0));
+        out.username = col_text(st, 1);
+        salt = col_blob(st, 2);
+        hash = col_blob(st, 3);
+        out.pubkey = col_blob(st, 4);
         sqlite3_finalize(st);
-        err = "用户名或密码错误";
-        return false;
     }
-    out.id = static_cast<uint64_t>(sqlite3_column_int64(st, 0));
-    out.username = col_text(st, 1);
-    std::string salt = col_blob(st, 2);
-    std::string hash = col_blob(st, 3);
-    out.pubkey = col_blob(st, 4);
-    sqlite3_finalize(st);
     if (out.id == kSystemId || !check_pass_hash(password, salt, hash)) {
         err = "用户名或密码错误";
         return false;

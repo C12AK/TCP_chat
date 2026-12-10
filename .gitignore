@@ -27,6 +27,7 @@
 /logs/
 
 # 编辑器私人目录
+.vscode/
 .cursor/
 .MyFiles/
 

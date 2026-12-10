@@ -18,7 +18,7 @@ class Connection;
 // 单线程收发。写库、查关系、系统消息封信都交给线程池。
 class Reactor {
   public:
-    Reactor(int port, Database& db, std::size_t workers, int idle_ms, int queue_cap);
+    Reactor(int port, Database& db, int workers, int idle_ms, int queue_cap);
     ~Reactor();
 
     Reactor(const Reactor&) = delete;
@@ -51,7 +51,6 @@ class Reactor {
     int epfd = -1;
     int wake_fd = -1;
 
-    ThreadPool pool;
     std::unordered_map<int, std::unique_ptr<Connection>> conns;
     int next_gen = 1; // 下一条新连接的代次，close 后 fd 号会复用，靠它区分
 
@@ -65,6 +64,9 @@ class Reactor {
 
     std::mutex actions_mu;
     std::deque<Action> actions;
+
+    // 最后声明，最先析构。任务会捕获 this，线程池必须在它使用的成员之后销毁
+    ThreadPool pool;
 
     void on_accept();                                              // 新连接，尚未登录
     void on_readable(Connection& c, uint32_t evs);                 // 读到字节后按帧交给 handle_frame
@@ -83,6 +85,7 @@ class Reactor {
     void post_action(Action a);                                    // 任意线程调用。队列从空变非空才写一次 eventfd
     void send_frame_to(int fd, int gen, MsgType type, const std::string& payload);
     void send_to_user(uint64_t user_id, const std::string& frame); // 对方不在线则丢掉，等他 SyncReq 来拉
+    void reply_queue_busy(Connection& c, MsgType type, const std::string& payload, const std::string& reason);
 
     std::string conv_list_frame(uint64_t user_id);                 // 带递增版本号，客户端丢掉较旧的一份
     void finish_login(Connection& c, uint64_t user_id, const std::string& username); // 顶掉旧连接，下发 LoginOk 和会话列表
