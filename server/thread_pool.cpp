@@ -5,13 +5,13 @@
 #include <stdexcept>
 
 // 拉起 thread_num 个工人。每个工人睡在条件变量上，被叫醒且队列非空就取一个任务执行。
-ThreadPool::ThreadPool(int thread_num, std::size_t max_pending) : max_pending(max_pending) {
-    if (thread_num <= 0) throw std::invalid_argument("线程池工人数必须大于 0");
+ThreadPool::ThreadPool(std::size_t thread_num, std::size_t max_pending) : max_pending(max_pending) {
+    if (thread_num == 0) throw std::invalid_argument("线程池工人数必须大于 0");
     if (max_pending == 0) throw std::invalid_argument("线程池待处理任务上限必须大于 0");
 
     try {
-        workers.reserve(static_cast<std::size_t>(thread_num));
-        for (int i = 0; i < thread_num; ++i) {
+        workers.reserve(thread_num);
+        for (std::size_t i = 0; i < thread_num; ++i) {
             workers.emplace_back([this] {
                 while (true) {
                     Task task;

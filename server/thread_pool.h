@@ -16,7 +16,7 @@ class ThreadPool {
   public:
     static constexpr std::size_t kDefaultMaxPending = 1u << 18;
 
-    explicit ThreadPool(int thread_num, std::size_t max_pending = kDefaultMaxPending);
+    explicit ThreadPool(std::size_t thread_num, std::size_t max_pending = kDefaultMaxPending);
     ~ThreadPool();
 
     ThreadPool(const ThreadPool&) = delete;

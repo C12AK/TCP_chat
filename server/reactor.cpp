@@ -53,7 +53,7 @@ std::string err_frame(const std::string& s) {
 }  // namespace
 
 // 建立监听套接字、epoll 和用来叫醒自己的 eventfd，并启动线程池。
-Reactor::Reactor(int port, Database& db, int workers, int idle_ms, int queue_cap)
+Reactor::Reactor(int port, Database& db, std::size_t workers, int idle_ms, int queue_cap)
     : port(port), db(db), idle_ms(idle_ms), queue_cap(queue_cap), pool(workers) {
     listen_sock = make_listen_socket(port, 4096);
     if (listen_sock < 0) throw std::runtime_error(std::format("listen: {}", std::strerror(errno)));

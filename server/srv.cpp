@@ -40,8 +40,8 @@ int main(int argc, char* argv[]) {
 
     try {
         Database db(db_path);
-        int workers = static_cast<int>(std::thread::hardware_concurrency());
-        if (workers <= 0) workers = 4; // 读不到逻辑处理器个数时不要起 0 个工人
+        std::size_t workers = std::thread::hardware_concurrency();
+        if (workers == 0) workers = 4; // 读不到逻辑处理器个数时不要起 0 个工人
         Reactor reactor(port, db, workers, idle_ms, queue_cap);
         reactor.run();
     } catch (const std::exception& e) {
