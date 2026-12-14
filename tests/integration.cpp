@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <netinet/in.h>
@@ -94,10 +95,23 @@ int main() {
     const int port = 18081;
     const char* db = "/tmp/tcpchat_live/s.db";
     std::system("rm -rf /tmp/tcpchat_live logs && mkdir -p /tmp/tcpchat_live");
+    const char* config = "/tmp/tcpchat_live/sysparam.conf";
+    {
+        std::ofstream out(config);
+        out << "worker_thread_count=2\n"
+            << "max_pending_tasks=1024\n"
+            << "read_connection_count=2\n"
+            << "sqlite_busy_timeout_ms=5000\n"
+            << "message_batch_max_size=8\n"
+            << "message_batch_max_wait_us=100\n"
+            << "idle_timeout_ms=2500\n"
+            << "per_user_queue_cap=2\n"
+            << "log_path=/tmp/tcpchat_live/server.log\n"
+            << "log_max_bytes=1048576\n";
+    }
     pid_t pid = fork();
     if (pid == 0) {
-        setenv("TCPCHAT_IDLE_MS", "2500", 1);
-        setenv("TCPCHAT_QUEUE_CAP", "2", 1);
+        setenv("TCPCHAT_SYSPARAM", config, 1);
         execl("./srv", "srv", "18081", db, nullptr);
         _exit(1);
     }

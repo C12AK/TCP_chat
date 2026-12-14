@@ -19,7 +19,8 @@ class Connection;
 // 单线程收发。写库、查关系、系统消息封信都交给线程池。
 class Reactor {
   public:
-    Reactor(int port, Database& db, std::size_t workers, int idle_ms, int queue_cap);
+    Reactor(int port, Database& db, std::size_t workers, std::size_t max_pending_tasks,
+            int idle_ms, int queue_cap);
     ~Reactor();
 
     Reactor(const Reactor&) = delete;

@@ -4,6 +4,7 @@
 #include "pass.h"
 #include "protocol.h"
 
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
@@ -78,7 +79,8 @@ static void test_log_cap() {
 static void test_db() {
     namespace fs = std::filesystem;
     fs::remove_all("/tmp/tcpchat_db");
-    Database db("/tmp/tcpchat_db/s.db");
+    Database::Options options{1, 16, std::chrono::microseconds{0}, 5000};
+    Database db("/tmp/tcpchat_db/s.db", options);
     std::string pub_a(32, '\x11'), pub_b(32, '\x22');
     uint64_t a = 0, b = 0;
     std::string err;

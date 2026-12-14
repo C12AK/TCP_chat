@@ -30,6 +30,8 @@ const (
 	tyFriendReq    = 15
 	tyFriendResp   = 16
 	tyConvList     = 18
+	tyQueueBusy    = 24
+	tyError        = 25
 	tyRegisterOk   = 26
 )
 
@@ -141,10 +143,25 @@ func main() {
 	}
 	setup := time.Since(tSetup)
 
+	if syncPath := os.Getenv("BENCH_SYNC"); syncPath != "" {
+		if err := os.WriteFile(syncPath+".ready", nil, 0o644); err != nil {
+			fmt.Println("sync ready", err)
+			os.Exit(1)
+		}
+		for {
+			if _, err := os.Stat(syncPath + ".go"); err == nil {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+
 	blob := bytesRepeat(length, 'x')
 	var lats []int64
 	var latMu sync.Mutex
 	var okN int64
+	var busyN int64
+	var errorN int64
 	tRun := time.Now()
 	wg = sync.WaitGroup{}
 	wg.Add(clients)
@@ -176,6 +193,22 @@ func main() {
 				if err != nil {
 					return
 				}
+					if ft == tyQueueBusy {
+						atomic.AddInt64(&busyN, 1)
+						if len(payload) >= 8 {
+							nonce := binary.BigEndian.Uint64(payload[:8])
+							if _, ok := pending[nonce]; ok {
+								delete(pending, nonce)
+								sent--
+								air--
+							}
+						}
+						continue
+					}
+					if ft == tyError {
+						atomic.AddInt64(&errorN, 1)
+						return
+					}
 				if ft == tyChatAck && len(payload) >= 16 {
 					nonce := binary.BigEndian.Uint64(payload[:8])
 					if t0, ok := pending[nonce]; ok {
@@ -199,8 +232,10 @@ func main() {
 	}
 	total := atomic.LoadInt64(&okN) * int64(loops)
 	qps := 0.0
+	payloadMiBps := 0.0
 	if run > 0 {
 		qps = float64(total) / run.Seconds()
+		payloadMiBps = float64(total*2*int64(length)) / run.Seconds() / (1024 * 1024)
 	}
 	sort.Slice(lats, func(i, j int) bool { return lats[i] < lats[j] })
 	fmt.Println("----------------------------------------")
@@ -208,10 +243,15 @@ func main() {
 	fmt.Printf("Run       %.2f ms\n", float64(run.Microseconds())/1000)
 	fmt.Printf("Clients   ok=%d / %d\n", atomic.LoadInt64(&okN), clients)
 	fmt.Printf("Messages  %d\n", total)
+	fmt.Printf("Copies    2 份/条\n")
 	fmt.Printf("QPS       %.2f 条/秒（服务器确认写入）\n", qps)
+	fmt.Printf("Payload   %.2f MiB/秒（仅密文字节）\n", payloadMiBps)
+	fmt.Printf("QueueBusy %d\n", atomic.LoadInt64(&busyN))
+	fmt.Printf("Errors    %d\n", atomic.LoadInt64(&errorN))
 	if len(lats) > 0 {
-		fmt.Printf("AckRTT    n=%d mean=%.3f p50=%.3f p95=%.3f p99=%.3f ms\n",
-			len(lats), mean(lats)/1e6, float64(pct(lats, 0.50))/1e6, float64(pct(lats, 0.95))/1e6, float64(pct(lats, 0.99))/1e6)
+		fmt.Printf("AckRTT    n=%d mean=%.3f p50=%.3f p95=%.3f p99=%.3f p99.9=%.3f ms\n",
+			len(lats), mean(lats)/1e6, float64(pct(lats, 0.50))/1e6, float64(pct(lats, 0.95))/1e6,
+			float64(pct(lats, 0.99))/1e6, float64(pct(lats, 0.999))/1e6)
 	}
 	fmt.Println("----------------------------------------")
 	if atomic.LoadInt64(&okN) != int64(clients) {

@@ -8,7 +8,7 @@ LDFLAGS = -lssl -lcrypto -lpthread $(SQLITE_LIB)
 INCLUDES = -Icommon -Iserver
 
 COMMON_SRCS = common/aes.cpp common/protocol.cpp common/net.cpp common/log.cpp common/pass.cpp common/e2e.cpp
-SERVER_SRCS = server/srv.cpp server/reactor.cpp server/thread_pool.cpp server/db.cpp
+SERVER_SRCS = server/srv.cpp server/reactor.cpp server/thread_pool.cpp server/db.cpp server/sysparam.cpp
 
 COMMON_OBJS = $(COMMON_SRCS:.cpp=.o)
 SERVER_OBJS = $(SERVER_SRCS:.cpp=.o)

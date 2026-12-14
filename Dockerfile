@@ -28,6 +28,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=build /src/srv /app/srv
+COPY sysparam.conf /app/sysparam.conf
 EXPOSE 8080
 VOLUME ["/app/data", "/app/logs"]
 ENTRYPOINT ["/app/srv"]

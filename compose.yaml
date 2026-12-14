@@ -13,6 +13,7 @@ services:
     volumes:
       - srv-data:/app/data
       - srv-logs:/app/logs
+      - ./sysparam.conf:/app/sysparam.conf
     restart: unless-stopped
 
   web:

@@ -14,9 +14,7 @@
 // 固定工作线程数的线程池。任务为任意可调用对象
 class ThreadPool {
   public:
-    static constexpr std::size_t kDefaultMaxPending = 1u << 18;
-
-    explicit ThreadPool(std::size_t thread_num, std::size_t max_pending = kDefaultMaxPending);
+    explicit ThreadPool(std::size_t thread_num, std::size_t max_pending);
     ~ThreadPool();
 
     ThreadPool(const ThreadPool&) = delete;
