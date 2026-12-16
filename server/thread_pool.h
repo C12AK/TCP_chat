@@ -21,7 +21,7 @@ class ThreadPool {
     ThreadPool& operator=(const ThreadPool&) = delete;
 
     // 返回 false 表示已关停或待处理任务达到上限。调用方据此回退已占用的资源
-    template<class F>
+    template <class F>
     bool enqueue(F&& f) {
         {
             std::lock_guard lock(queue_mtx);

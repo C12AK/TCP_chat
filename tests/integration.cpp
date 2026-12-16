@@ -8,9 +8,9 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
-#include <stdexcept>
 #include <netinet/in.h>
 #include <signal.h>
+#include <stdexcept>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <thread>
@@ -167,7 +167,7 @@ int main() {
         fr = a.recv_frame();
         CHECK(fr.type == MsgType::Kick);
         a.close_fd();
-        a.fd = a2.fd;   // 后面的步骤沿用新登录的这条连接
+        a.fd = a2.fd; // 后面的步骤沿用新登录的这条连接
         a.acc = a2.acc;
         fr = a.recv_frame();
         CHECK(fr.type == MsgType::ConvList);

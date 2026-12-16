@@ -1,16 +1,16 @@
 #include "net.h"
 #include "protocol.h"
 
-#include <cerrno>
-#include <cstring>
-#include <cstdint>
-#include <stdexcept>
-#include <unistd.h>
-#include <fcntl.h>
-#include <sys/socket.h>
 #include <arpa/inet.h>
+#include <cerrno>
+#include <cstdint>
+#include <cstring>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <stdexcept>
+#include <sys/socket.h>
+#include <unistd.h>
 
 
 #define BUFSZ 4096
@@ -23,14 +23,14 @@ void blocking_send_all(int sock, const char* data, std::size_t len) {
     std::size_t sent = 0;
     int retries = 0;
     while (sent < len) {
-        ssize_t n = send(sock, data + sent, len - sent, MSG_NOSIGNAL);  // 禁止 SIGPIPE ，改为 errno = EPIPE
+        ssize_t n = send(sock, data + sent, len - sent, MSG_NOSIGNAL); // 禁止 SIGPIPE ，改为 errno = EPIPE
         if (n <= 0) {
             if ((errno == EAGAIN || errno == EWOULDBLOCK) && retries < MAX_RETRIES) {
                 ++retries;
-                usleep(1000);   // 发送缓冲区满则稍后重试
+                usleep(1000); // 发送缓冲区满则稍后重试
                 continue;
             } else if (errno == EBADF) {
-                return;         // 对端已关闭，直接结束
+                return; // 对端已关闭，直接结束
             } else {
                 throw std::runtime_error("send error");
             }

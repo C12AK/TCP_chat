@@ -31,7 +31,7 @@ class Database {
 
     struct Conv {
         uint64_t id = 0;
-        int kind = 0;  // 0 私聊  1 群  2 系统
+        int kind = 0; // 0 私聊  1 群  2 系统
         std::string title;
         uint64_t owner_id = 0;
         uint64_t last_read_id = 0;
@@ -90,7 +90,7 @@ class Database {
     bool verify_login(const std::string& username, const std::string& password,
                       User& out, std::string& err);
 
-    bool user_by_id(uint64_t id, User& out);                  // 找不到返回 false
+    bool user_by_id(uint64_t id, User& out); // 找不到返回 false
     bool user_by_name(const std::string& username, User& out);
 
     // 该用户能看到的会话（系统、私聊、群）
@@ -153,7 +153,7 @@ class Database {
         MessageCallback done;
     };
 
-    template<class F>
+    template <class F>
     auto run_write(F&& f) -> std::invoke_result_t<F> {
         if (on_writer_thread()) return std::invoke(std::forward<F>(f));
         using Result = std::invoke_result_t<F>;

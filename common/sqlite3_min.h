@@ -29,9 +29,9 @@ long long sqlite3_last_insert_rowid(sqlite3*);
 
 // nByte 为 -1 表示 SQL 以 NUL 结尾。prepare 只编译，不执行
 int sqlite3_prepare_v2(sqlite3*, const char* sql, int nByte, sqlite3_stmt** ppStmt, const char** pzTail);
-int sqlite3_step(sqlite3_stmt*);       // 执行一步
-int sqlite3_reset(sqlite3_stmt*);      // 清掉上次执行的状态，好让同一条语句再绑定
-int sqlite3_finalize(sqlite3_stmt*);   // 释放语句
+int sqlite3_step(sqlite3_stmt*);     // 执行一步
+int sqlite3_reset(sqlite3_stmt*);    // 清掉上次执行的状态，好让同一条语句再绑定
+int sqlite3_finalize(sqlite3_stmt*); // 释放语句
 int sqlite3_bind_int64(sqlite3_stmt*, int, long long);
 int sqlite3_bind_text(sqlite3_stmt*, int, const char*, int n, void (*)(void*));
 int sqlite3_bind_blob(sqlite3_stmt*, int, const void*, int n, void (*)(void*));

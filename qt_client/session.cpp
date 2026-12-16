@@ -21,7 +21,7 @@ QByteArray toBytes(const std::string& s) { return QByteArray(s.data(), static_ca
 
 std::string fromBytes(const QByteArray& b) { return std::string(b.constData(), static_cast<std::size_t>(b.size())); }
 
-}  // namespace
+} // namespace
 
 // 把套接字的可读、断开、连上，以及 15 秒定时器，接到本对象的处理函数。
 Session::Session(QObject* parent) : QObject(parent) {

@@ -83,9 +83,9 @@ class Session : public QObject {
 
     QTcpSocket sock_;
     QTimer heartbeat_;
-    QByteArray acc_;            // 还没切成帧的入站字节
+    QByteArray acc_; // 还没切成帧的入站字节
     QVector<ConvInfo> convs_;
-    quint64 listRev_ = 0;       // 已经接受的会话列表版本，不比它新的整份丢掉
+    quint64 listRev_ = 0;        // 已经接受的会话列表版本，不比它新的整份丢掉
     bool wantHeartbeat_ = false; // 登录请求发出后置位。真正发心跳只看套接字是否已连接
 };
 

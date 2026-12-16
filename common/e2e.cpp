@@ -8,8 +8,8 @@
 
 namespace {
 
-constexpr int kPub = 32;   // X25519 公钥、私钥都是 32 字节
-constexpr int kSalt = 16;  // 每封信单独的随机盐
+constexpr int kPub = 32;  // X25519 公钥、私钥都是 32 字节
+constexpr int kSalt = 16; // 每封信单独的随机盐
 
 // 导出原始公钥。第一次调用只问长度，第二次才把字节写入 out。
 bool raw_pub(EVP_PKEY* key, std::string& out) {
@@ -77,22 +77,17 @@ bool ecdh(EVP_PKEY* mine, EVP_PKEY* peer, std::string& secret) {
 // info 把密钥绑在本协议上，别的程序即使算出同一个秘密也得不到这把密钥。
 bool hkdf_key(const std::string& secret, const std::string& salt, std::string& key) {
     key.assign(32, '\0');
-    const char* info = "tcpchat-e2e-v1";  // 14 字节，和下面 add1 的长度一致
+    const char* info = "tcpchat-e2e-v1"; // 14 字节，和下面 add1 的长度一致
     EVP_PKEY_CTX* ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_HKDF, nullptr);
     if (!ctx) return false;
-    bool ok = EVP_PKEY_derive_init(ctx) == 1
-        && EVP_PKEY_CTX_hkdf_mode(ctx, EVP_PKEY_HKDEF_MODE_EXTRACT_AND_EXPAND) == 1
-        && EVP_PKEY_CTX_set_hkdf_md(ctx, EVP_sha256()) == 1
-        && EVP_PKEY_CTX_set1_hkdf_salt(ctx, reinterpret_cast<const unsigned char*>(salt.data()), static_cast<int>(salt.size())) == 1
-        && EVP_PKEY_CTX_set1_hkdf_key(ctx, reinterpret_cast<const unsigned char*>(secret.data()), static_cast<int>(secret.size())) == 1
-        && EVP_PKEY_CTX_add1_hkdf_info(ctx, reinterpret_cast<const unsigned char*>(info), 14) == 1;
+    bool ok = EVP_PKEY_derive_init(ctx) == 1 && EVP_PKEY_CTX_hkdf_mode(ctx, EVP_PKEY_HKDEF_MODE_EXTRACT_AND_EXPAND) == 1 && EVP_PKEY_CTX_set_hkdf_md(ctx, EVP_sha256()) == 1 && EVP_PKEY_CTX_set1_hkdf_salt(ctx, reinterpret_cast<const unsigned char*>(salt.data()), static_cast<int>(salt.size())) == 1 && EVP_PKEY_CTX_set1_hkdf_key(ctx, reinterpret_cast<const unsigned char*>(secret.data()), static_cast<int>(secret.size())) == 1 && EVP_PKEY_CTX_add1_hkdf_info(ctx, reinterpret_cast<const unsigned char*>(info), 14) == 1;
     size_t outlen = 32;
     ok = ok && EVP_PKEY_derive(ctx, reinterpret_cast<unsigned char*>(key.data()), &outlen) == 1 && outlen == 32;
     EVP_PKEY_CTX_free(ctx);
     return ok;
 }
 
-}  // namespace
+} // namespace
 
 // 生成长期密钥对。priv 和 pub 都写成 32 字节，失败返回 false。
 bool e2e_generate(std::string& priv, std::string& pub) {

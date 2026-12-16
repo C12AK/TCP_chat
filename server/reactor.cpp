@@ -50,7 +50,7 @@ std::string err_frame(const std::string& s) {
     return build_frame(MsgType::Error, w.take());
 }
 
-}  // namespace
+} // namespace
 
 // 建立监听套接字、epoll 和用来叫醒自己的 eventfd，并启动线程池。
 Reactor::Reactor(int port, Database& db, std::size_t workers, std::size_t max_pending_tasks,
@@ -76,7 +76,7 @@ Reactor::Reactor(int port, Database& db, std::size_t workers, std::size_t max_pe
 
 // 先等线程池处理完剩余任务，再关 eventfd、监听套接字、连接和 epoll。
 Reactor::~Reactor() {
-    pool.shutdown(); // 必须先等所有捕获 this 的任务结束，再销毁资源和队列
+    pool.shutdown();   // 必须先等所有捕获 this 的任务结束，再销毁资源和队列
     db.flush_writes(); // ChatSend 完成后还要回调 Reactor 发 ACK/Push，也必须先完成
     if (wake_fd >= 0) close(wake_fd);
     if (listen_sock >= 0) close(listen_sock);
@@ -98,8 +98,14 @@ void Reactor::run() {
         for (int i = 0; i < nfds; ++i) {
             void* p = events[i].data.ptr;
             uint32_t evs = events[i].events;
-            if (p == &listen_tag) { on_accept(); continue; }
-            if (p == &wake_tag) { on_wakeup(); continue; }
+            if (p == &listen_tag) {
+                on_accept();
+                continue;
+            }
+            if (p == &wake_tag) {
+                on_wakeup();
+                continue;
+            }
             auto* c = static_cast<Connection*>(p);
             int fd = c->fd;
             if (evs & (EPOLLIN | EPOLLERR | EPOLLHUP | EPOLLRDHUP)) on_readable(*c, evs);
@@ -147,7 +153,7 @@ void Reactor::on_accept() {
 // 读到 EAGAIN 为止，切出完整帧后交给 handle_frame。对端关闭或协议非法则拆连接。
 void Reactor::on_readable(Connection& c, uint32_t evs) {
     int fd = c.fd;
-    c.last_rx_ms = now_ms(); // 心跳和业务字节都算「还活着」
+    c.last_rx_ms = now_ms();  // 心跳和业务字节都算「还活着」
     bool peer_closed = false; // recv 返回 0：对端关掉了写方向
     char buf[kReadChunk];
     while (true) {
@@ -156,7 +162,10 @@ void Reactor::on_readable(Connection& c, uint32_t evs) {
             c.inbuf.append(buf, n);
             continue;
         }
-        if (n == 0) { peer_closed = true; break; }
+        if (n == 0) {
+            peer_closed = true;
+            break;
+        }
         if (errno == EINTR) continue;
         if (errno == EAGAIN || errno == EWOULDBLOCK) break;
         close_conn(fd, std::strerror(errno));
@@ -308,7 +317,10 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         if (type == MsgType::SyncReq) {
             R r(payload);
             uint64_t after = 0;
-            if (!r.u64(after)) { fail("sync", "请求格式不对"); return; }
+            if (!r.u64(after)) {
+                fail("sync", "请求格式不对");
+                return;
+            }
             auto rows = db.sync_for(uid, after, 100);
             W w;
             w.u64(rows.size());
@@ -335,7 +347,10 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
             std::vector<Database::MemberSeal> copies;
             for (uint64_t i = 0; i < n; ++i) {
                 Database::MemberSeal s;
-                if (!r.u64(s.user_id) || !r.str(s.ciphertext)) { chat_fail(conv, nonce, 0, "消息格式不对"); return; }
+                if (!r.u64(s.user_id) || !r.str(s.ciphertext)) {
+                    chat_fail(conv, nonce, 0, "消息格式不对");
+                    return;
+                }
                 copies.push_back(std::move(s));
             }
             Database::MessageWrite message;
@@ -344,7 +359,8 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
             message.nonce = nonce;
             message.ts_ms = static_cast<uint64_t>(
                 std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::system_clock::now().time_since_epoch()).count());
+                    std::chrono::system_clock::now().time_since_epoch())
+                    .count());
             message.copies = std::move(copies);
             db.submit_message(
                 std::move(message),
@@ -372,13 +388,13 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
                             p.u64(conv);
                             p.u64(uid);
                             p.u64(static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                std::chrono::system_clock::now().time_since_epoch()).count()));
+                                                            std::chrono::system_clock::now().time_since_epoch())
+                                                            .count()));
                             p.str(s.ciphertext);
                             send_to_user(s.user_id, build_frame(MsgType::Push, p.take()));
                         }
                     }
-                }
-            );
+                });
             return;
         }
 
@@ -387,7 +403,10 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
             R r(payload);
             uint8_t kind = 0;
             uint64_t conv = 0, msg = 0;
-            if (!r.u8(kind) || !r.u64(conv) || !r.u64(msg)) { chat_fail(conv, 0, msg, "回执格式不对"); return; }
+            if (!r.u8(kind) || !r.u64(conv) || !r.u64(msg)) {
+                chat_fail(conv, 0, msg, "回执格式不对");
+                return;
+            }
             if (kind == 2 && !db.set_read(uid, conv, msg)) {
                 log_error(std::format("chat 失败 uid={} conv={} nonce=0 msg={} 已读没记下", uid, conv, msg));
             }
@@ -422,7 +441,10 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         if (type == MsgType::FriendSearch) {
             R r(payload);
             std::string name;
-            if (!r.str(name)) { fail("friend", "请求格式不对"); return; }
+            if (!r.str(name)) {
+                fail("friend", "请求格式不对");
+                return;
+            }
             Database::User u;
             int rel = 255;
             W w;
@@ -444,9 +466,15 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         if (type == MsgType::FriendRequest) {
             R r(payload);
             uint64_t to = 0;
-            if (!r.u64(to)) { fail("friend", "请求格式不对"); return; }
+            if (!r.u64(to)) {
+                fail("friend", "请求格式不对");
+                return;
+            }
             std::string err;
-            if (!db.add_request(uid, to, err)) { fail("friend", err); return; }
+            if (!db.add_request(uid, to, err)) {
+                fail("friend", err);
+                return;
+            }
             Database::User me;
             db.user_by_id(uid, me);
             guard.release();
@@ -460,10 +488,16 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
             R r(payload);
             uint64_t requester = 0;
             uint8_t accept = 0;
-            if (!r.u64(requester) || !r.u8(accept)) { fail("friend", "请求格式不对"); return; }
+            if (!r.u64(requester) || !r.u8(accept)) {
+                fail("friend", "请求格式不对");
+                return;
+            }
             uint64_t conv = 0;
             std::string err;
-            if (!db.respond_request(uid, requester, accept == 1, conv, err)) { fail("friend", err); return; }
+            if (!db.respond_request(uid, requester, accept == 1, conv, err)) {
+                fail("friend", err);
+                return;
+            }
             Database::User me, other;
             db.user_by_id(uid, me);
             db.user_by_id(requester, other);
@@ -484,9 +518,15 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         if (type == MsgType::FriendDelete) {
             R r(payload);
             uint64_t other = 0;
-            if (!r.u64(other)) { fail("friend", "请求格式不对"); return; }
+            if (!r.u64(other)) {
+                fail("friend", "请求格式不对");
+                return;
+            }
             uint64_t conv = 0;
-            if (!db.delete_friend(uid, other, conv)) { fail("friend", "不是好友"); return; }
+            if (!db.delete_friend(uid, other, conv)) {
+                fail("friend", "不是好友");
+                return;
+            }
             Database::User me, peer;
             db.user_by_id(uid, me);
             db.user_by_id(other, peer);
@@ -502,10 +542,16 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         if (type == MsgType::GroupCreate) {
             R r(payload);
             std::string title;
-            if (!r.str(title)) { fail("group", "请求格式不对"); return; }
+            if (!r.str(title)) {
+                fail("group", "请求格式不对");
+                return;
+            }
             uint64_t conv = 0;
             std::string err;
-            if (!db.create_group(uid, title, conv, err)) { fail("group", err); return; }
+            if (!db.create_group(uid, title, conv, err)) {
+                fail("group", err);
+                return;
+            }
             guard.release();
             W w;
             w.u64(conv);
@@ -518,15 +564,22 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         if (type == MsgType::GroupInvite) {
             R r(payload);
             uint64_t conv = 0, who = 0;
-            if (!r.u64(conv) || !r.u64(who)) { fail("group", "请求格式不对"); return; }
+            if (!r.u64(conv) || !r.u64(who)) {
+                fail("group", "请求格式不对");
+                return;
+            }
             std::string err;
-            if (!db.invite_group(conv, uid, who, err)) { fail("group", err); return; }
+            if (!db.invite_group(conv, uid, who, err)) {
+                fail("group", err);
+                return;
+            }
             int kind = 0;
             uint64_t owner = 0;
             db.conv_kind(conv, kind, owner);
             Database::Conv listed;
             std::string title;
-            for (const auto& c : db.list_convs(uid)) if (c.id == conv) title = c.title;
+            for (const auto& c : db.list_convs(uid))
+                if (c.id == conv) title = c.title;
             Database::User me;
             db.user_by_id(uid, me);
             guard.release();
@@ -539,9 +592,15 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         if (type == MsgType::GroupLeave) {
             R r(payload);
             uint64_t conv = 0;
-            if (!r.u64(conv)) { fail("group", "请求格式不对"); return; }
+            if (!r.u64(conv)) {
+                fail("group", "请求格式不对");
+                return;
+            }
             std::string err;
-            if (!db.leave_group(conv, uid, err)) { fail("group", err); return; }
+            if (!db.leave_group(conv, uid, err)) {
+                fail("group", err);
+                return;
+            }
             guard.release();
             send_to_user(uid, conv_list_frame(uid));
             return;
@@ -550,12 +609,19 @@ void Reactor::handle_frame(Connection& c, MsgType type, const std::string& paylo
         if (type == MsgType::GroupDissolve) {
             R r(payload);
             uint64_t conv = 0;
-            if (!r.u64(conv)) { fail("group", "请求格式不对"); return; }
+            if (!r.u64(conv)) {
+                fail("group", "请求格式不对");
+                return;
+            }
             std::string title;
-            for (const auto& c : db.list_convs(uid)) if (c.id == conv) title = c.title;
+            for (const auto& c : db.list_convs(uid))
+                if (c.id == conv) title = c.title;
             std::vector<uint64_t> former;
             std::string err;
-            if (!db.dissolve_group(conv, uid, former, err)) { fail("group", err); return; }
+            if (!db.dissolve_group(conv, uid, former, err)) {
+                fail("group", err);
+                return;
+            }
             guard.release();
             for (uint64_t id : former) {
                 if (id == Database::kSystemId) continue;
@@ -639,7 +705,8 @@ void Reactor::notify_system(uint64_t user_id, const std::string& text) {
     std::string err;
     std::vector<Database::MemberSeal> copies{{user_id, blob}};
     uint64_t ts = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count());
+                                            std::chrono::system_clock::now().time_since_epoch())
+                                            .count());
     if (!db.insert_message(conv, Database::kSystemId, rand_u64(), ts, copies, msg_id, dup, err)) {
         log_error(std::format("sys 失败 uid={} msg={} {}", user_id, msg_id, err));
         return;

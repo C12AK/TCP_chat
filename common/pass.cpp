@@ -6,7 +6,7 @@
 
 namespace {
 
-constexpr int kIters = 100000;  // 故意做慢，拿到库也难快速试口令
+constexpr int kIters = 100000; // 故意做慢，拿到库也难快速试口令
 constexpr int kSalt = 16;
 constexpr int kHash = 32;
 
@@ -20,7 +20,7 @@ bool pbkdf2(const std::string& password, const std::string& salt, std::string& h
                              reinterpret_cast<unsigned char*>(hash.data())) == 1;
 }
 
-}  // namespace
+} // namespace
 
 // 生成随机盐并计算哈希。salt、hash 由本函数写入，口令本身不保留。
 bool make_pass_hash(const std::string& password, std::string& salt, std::string& hash) {

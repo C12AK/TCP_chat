@@ -43,7 +43,7 @@ std::string col_blob(sqlite3_stmt* st, int i) {
     return std::string(static_cast<const char*>(p), static_cast<std::size_t>(n));
 }
 
-}  // namespace
+} // namespace
 
 // 打开或创建库文件，建好用户、会话、消息、好友、群这几张表，并写入 id=1 的系统用户
 Database::Database(const std::string& path, const Options& options) : options(options) {
@@ -66,57 +66,57 @@ Database::Database(const std::string& path, const Options& options) : options(op
     exec_on(db, busy_timeout.c_str());
 
     exec_on(db,
-        "CREATE TABLE IF NOT EXISTS users ("
-        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        " username TEXT UNIQUE NOT NULL,"
-        " pass_salt BLOB NOT NULL,"
-        " pass_hash BLOB NOT NULL,"
-        " pubkey BLOB NOT NULL,"
-        " created_ms INTEGER NOT NULL);");
+            "CREATE TABLE IF NOT EXISTS users ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " username TEXT UNIQUE NOT NULL,"
+            " pass_salt BLOB NOT NULL,"
+            " pass_hash BLOB NOT NULL,"
+            " pubkey BLOB NOT NULL,"
+            " created_ms INTEGER NOT NULL);");
     exec_on(db,
-        "CREATE TABLE IF NOT EXISTS conversations ("
-        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        " kind INTEGER NOT NULL,"
-        " title TEXT NOT NULL,"
-        " owner_id INTEGER NOT NULL,"
-        " alive INTEGER NOT NULL DEFAULT 1);");
+            "CREATE TABLE IF NOT EXISTS conversations ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " kind INTEGER NOT NULL,"
+            " title TEXT NOT NULL,"
+            " owner_id INTEGER NOT NULL,"
+            " alive INTEGER NOT NULL DEFAULT 1);");
     exec_on(db,
-        "CREATE TABLE IF NOT EXISTS conv_members ("
-        " conv_id INTEGER NOT NULL,"
-        " user_id INTEGER NOT NULL,"
-        " PRIMARY KEY(conv_id, user_id));");
+            "CREATE TABLE IF NOT EXISTS conv_members ("
+            " conv_id INTEGER NOT NULL,"
+            " user_id INTEGER NOT NULL,"
+            " PRIMARY KEY(conv_id, user_id));");
     exec_on(db,
-        "CREATE TABLE IF NOT EXISTS messages ("
-        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        " conv_id INTEGER NOT NULL,"
-        " sender_id INTEGER NOT NULL,"
-        " client_nonce INTEGER NOT NULL,"
-        " ts_ms INTEGER NOT NULL,"
-        " UNIQUE(sender_id, client_nonce));");
+            "CREATE TABLE IF NOT EXISTS messages ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " conv_id INTEGER NOT NULL,"
+            " sender_id INTEGER NOT NULL,"
+            " client_nonce INTEGER NOT NULL,"
+            " ts_ms INTEGER NOT NULL,"
+            " UNIQUE(sender_id, client_nonce));");
     exec_on(db,
-        "CREATE TABLE IF NOT EXISTS message_copies ("
-        " msg_id INTEGER NOT NULL,"
-        " recipient_id INTEGER NOT NULL,"
-        " ciphertext BLOB NOT NULL,"
-        " PRIMARY KEY(msg_id, recipient_id));");
+            "CREATE TABLE IF NOT EXISTS message_copies ("
+            " msg_id INTEGER NOT NULL,"
+            " recipient_id INTEGER NOT NULL,"
+            " ciphertext BLOB NOT NULL,"
+            " PRIMARY KEY(msg_id, recipient_id));");
     exec_on(db, "CREATE INDEX IF NOT EXISTS idx_copies_user ON message_copies(recipient_id, msg_id);");
     exec_on(db,
-        "CREATE TABLE IF NOT EXISTS read_cursors ("
-        " user_id INTEGER NOT NULL,"
-        " conv_id INTEGER NOT NULL,"
-        " last_read_id INTEGER NOT NULL,"
-        " PRIMARY KEY(user_id, conv_id));");
+            "CREATE TABLE IF NOT EXISTS read_cursors ("
+            " user_id INTEGER NOT NULL,"
+            " conv_id INTEGER NOT NULL,"
+            " last_read_id INTEGER NOT NULL,"
+            " PRIMARY KEY(user_id, conv_id));");
     exec_on(db,
-        "CREATE TABLE IF NOT EXISTS friend_requests ("
-        " from_id INTEGER NOT NULL,"
-        " to_id INTEGER NOT NULL,"
-        " PRIMARY KEY(from_id, to_id));");
+            "CREATE TABLE IF NOT EXISTS friend_requests ("
+            " from_id INTEGER NOT NULL,"
+            " to_id INTEGER NOT NULL,"
+            " PRIMARY KEY(from_id, to_id));");
     exec_on(db,
-        "CREATE TABLE IF NOT EXISTS friends ("
-        " a INTEGER NOT NULL,"
-        " b INTEGER NOT NULL,"
-        " conv_id INTEGER NOT NULL,"
-        " PRIMARY KEY(a, b));");
+            "CREATE TABLE IF NOT EXISTS friends ("
+            " a INTEGER NOT NULL,"
+            " b INTEGER NOT NULL,"
+            " conv_id INTEGER NOT NULL,"
+            " PRIMARY KEY(a, b));");
 
     sqlite3_stmt* st = nullptr;
     sqlite3_prepare_v2(db, "SELECT id FROM users WHERE id=1", -1, &st, nullptr);
@@ -939,248 +939,248 @@ bool Database::add_request(uint64_t from, uint64_t to, std::string& err) {
 bool Database::respond_request(uint64_t self, uint64_t requester, bool accept, uint64_t& conv_id,
                                std::string& err) {
     return run_write([&] {
-    std::lock_guard lock(mu);
-    sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(db, "DELETE FROM friend_requests WHERE from_id=? AND to_id=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(requester));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(self));
-    sqlite3_step(st);
-    int changed = 0;
-    sqlite3_finalize(st);
+        std::lock_guard lock(mu);
+        sqlite3_stmt* st = nullptr;
+        sqlite3_prepare_v2(db, "DELETE FROM friend_requests WHERE from_id=? AND to_id=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(requester));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(self));
+        sqlite3_step(st);
+        int changed = 0;
+        sqlite3_finalize(st);
 
-    // changes() 未声明，用再查一次是否还在来判断。上面已删，用 rowcount 近似：再 SELECT
-    // changes() 是本连接最近一次增删改动了几行。为 0 表示根本没有这条申请
-    sqlite3_prepare_v2(db, "SELECT changes()", -1, &st, nullptr);
-    if (sqlite3_step(st) == SQLITE_ROW) changed = static_cast<int>(sqlite3_column_int64(st, 0));
-    sqlite3_finalize(st);
-    if (changed == 0) {
-        err = "没有这条申请";
-        return false;
-    }
-    if (!accept) {
-        conv_id = 0;
-        return true;
-    }
+        // changes() 未声明，用再查一次是否还在来判断。上面已删，用 rowcount 近似：再 SELECT
+        // changes() 是本连接最近一次增删改动了几行。为 0 表示根本没有这条申请
+        sqlite3_prepare_v2(db, "SELECT changes()", -1, &st, nullptr);
+        if (sqlite3_step(st) == SQLITE_ROW) changed = static_cast<int>(sqlite3_column_int64(st, 0));
+        sqlite3_finalize(st);
+        if (changed == 0) {
+            err = "没有这条申请";
+            return false;
+        }
+        if (!accept) {
+            conv_id = 0;
+            return true;
+        }
 
-    sqlite3_prepare_v2(db, "DELETE FROM friend_requests WHERE from_id=? AND to_id=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(self));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(requester));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
+        sqlite3_prepare_v2(db, "DELETE FROM friend_requests WHERE from_id=? AND to_id=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(self));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(requester));
+        sqlite3_step(st);
+        sqlite3_finalize(st);
 
-    uint64_t a = std::min(self, requester);
-    uint64_t b = std::max(self, requester);
-    sqlite3_prepare_v2(db, "SELECT conv_id FROM friends WHERE a=? AND b=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(a));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(b));
-    if (sqlite3_step(st) == SQLITE_ROW) {
-        conv_id = static_cast<uint64_t>(sqlite3_column_int64(st, 0));
+        uint64_t a = std::min(self, requester);
+        uint64_t b = std::max(self, requester);
+        sqlite3_prepare_v2(db, "SELECT conv_id FROM friends WHERE a=? AND b=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(a));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(b));
+        if (sqlite3_step(st) == SQLITE_ROW) {
+            conv_id = static_cast<uint64_t>(sqlite3_column_int64(st, 0));
+            sqlite3_finalize(st);
+            return true;
+        }
+        sqlite3_finalize(st);
+
+        sqlite3_prepare_v2(db, "INSERT INTO conversations(kind, title, owner_id, alive) VALUES(0, '', 0, 1)",
+                           -1, &st, nullptr);
+        sqlite3_step(st);
+        sqlite3_finalize(st);
+        conv_id = static_cast<uint64_t>(sqlite3_last_insert_rowid(db));
+
+        sqlite3_prepare_v2(db, "INSERT INTO conv_members(conv_id, user_id) VALUES(?, ?)", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(self));
+        sqlite3_step(st);
+        sqlite3_reset(st);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(requester));
+        sqlite3_step(st);
+        sqlite3_finalize(st);
+
+        sqlite3_prepare_v2(db, "INSERT INTO friends(a, b, conv_id) VALUES(?, ?, ?)", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(a));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(b));
+        sqlite3_bind_int64(st, 3, static_cast<long long>(conv_id));
+        sqlite3_step(st);
         sqlite3_finalize(st);
         return true;
-    }
-    sqlite3_finalize(st);
-
-    sqlite3_prepare_v2(db, "INSERT INTO conversations(kind, title, owner_id, alive) VALUES(0, '', 0, 1)",
-                       -1, &st, nullptr);
-    sqlite3_step(st);
-    sqlite3_finalize(st);
-    conv_id = static_cast<uint64_t>(sqlite3_last_insert_rowid(db));
-
-    sqlite3_prepare_v2(db, "INSERT INTO conv_members(conv_id, user_id) VALUES(?, ?)", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(self));
-    sqlite3_step(st);
-    sqlite3_reset(st);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(requester));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
-
-    sqlite3_prepare_v2(db, "INSERT INTO friends(a, b, conv_id) VALUES(?, ?, ?)", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(a));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(b));
-    sqlite3_bind_int64(st, 3, static_cast<long long>(conv_id));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
-    return true;
     });
 }
 
 // 解除好友：删掉好友行和成员，会话标成关闭。历史密文留在 message_copies 里。
 bool Database::delete_friend(uint64_t a_id, uint64_t b_id, uint64_t& conv_id) {
     return run_write([&] {
-    std::lock_guard lock(mu);
-    uint64_t a = std::min(a_id, b_id);
-    uint64_t b = std::max(a_id, b_id);
-    sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(db, "SELECT conv_id FROM friends WHERE a=? AND b=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(a));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(b));
-    if (sqlite3_step(st) != SQLITE_ROW) {
+        std::lock_guard lock(mu);
+        uint64_t a = std::min(a_id, b_id);
+        uint64_t b = std::max(a_id, b_id);
+        sqlite3_stmt* st = nullptr;
+        sqlite3_prepare_v2(db, "SELECT conv_id FROM friends WHERE a=? AND b=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(a));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(b));
+        if (sqlite3_step(st) != SQLITE_ROW) {
+            sqlite3_finalize(st);
+            return false;
+        }
+        conv_id = static_cast<uint64_t>(sqlite3_column_int64(st, 0));
         sqlite3_finalize(st);
-        return false;
-    }
-    conv_id = static_cast<uint64_t>(sqlite3_column_int64(st, 0));
-    sqlite3_finalize(st);
 
-    sqlite3_prepare_v2(db, "DELETE FROM friends WHERE a=? AND b=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(a));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(b));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
+        sqlite3_prepare_v2(db, "DELETE FROM friends WHERE a=? AND b=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(a));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(b));
+        sqlite3_step(st);
+        sqlite3_finalize(st);
 
-    sqlite3_prepare_v2(db, "DELETE FROM conv_members WHERE conv_id=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
+        sqlite3_prepare_v2(db, "DELETE FROM conv_members WHERE conv_id=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_step(st);
+        sqlite3_finalize(st);
 
-    sqlite3_prepare_v2(db, "UPDATE conversations SET alive=0 WHERE id=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id)); // 列表只返回 alive=1
-    sqlite3_step(st);
-    sqlite3_finalize(st);
-    return true;
+        sqlite3_prepare_v2(db, "UPDATE conversations SET alive=0 WHERE id=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id)); // 列表只返回 alive=1
+        sqlite3_step(st);
+        sqlite3_finalize(st);
+        return true;
     });
 }
 
 // 建群。创建者同时是群主和唯一成员。群名不能空，也不能超过 64 字节。
 bool Database::create_group(uint64_t owner, const std::string& title, uint64_t& conv_id, std::string& err) {
     return run_write([&] {
-    std::lock_guard lock(mu);
-    if (title.empty() || title.size() > 64) {
-        err = "群名不合法";
-        return false;
-    }
-    sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(db, "INSERT INTO conversations(kind, title, owner_id, alive) VALUES(1, ?, ?, 1)",
-                       -1, &st, nullptr);
-    sqlite3_bind_text(st, 1, title.data(), static_cast<int>(title.size()), SQLITE_TRANSIENT);
-    sqlite3_bind_int64(st, 2, static_cast<long long>(owner));
-    if (sqlite3_step(st) != SQLITE_DONE) {
+        std::lock_guard lock(mu);
+        if (title.empty() || title.size() > 64) {
+            err = "群名不合法";
+            return false;
+        }
+        sqlite3_stmt* st = nullptr;
+        sqlite3_prepare_v2(db, "INSERT INTO conversations(kind, title, owner_id, alive) VALUES(1, ?, ?, 1)",
+                           -1, &st, nullptr);
+        sqlite3_bind_text(st, 1, title.data(), static_cast<int>(title.size()), SQLITE_TRANSIENT);
+        sqlite3_bind_int64(st, 2, static_cast<long long>(owner));
+        if (sqlite3_step(st) != SQLITE_DONE) {
+            sqlite3_finalize(st);
+            err = "建群失败";
+            return false;
+        }
         sqlite3_finalize(st);
-        err = "建群失败";
-        return false;
-    }
-    sqlite3_finalize(st);
-    conv_id = static_cast<uint64_t>(sqlite3_last_insert_rowid(db));
-    sqlite3_prepare_v2(db, "INSERT INTO conv_members(conv_id, user_id) VALUES(?, ?)", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(owner));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
-    return true;
+        conv_id = static_cast<uint64_t>(sqlite3_last_insert_rowid(db));
+        sqlite3_prepare_v2(db, "INSERT INTO conv_members(conv_id, user_id) VALUES(?, ?)", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(owner));
+        sqlite3_step(st);
+        sqlite3_finalize(st);
+        return true;
     });
 }
 
 // 把 user_id 拉进群。by 必须已在群里，且两人是好友，群人数还不到 50。
 bool Database::invite_group(uint64_t conv_id, uint64_t by, uint64_t user_id, std::string& err) {
     return run_write([&] {
-    std::lock_guard lock(mu);
-    int kind = 0;
-    uint64_t owner = 0;
-    if (!conv_kind(conv_id, kind, owner) || kind != 1) {
-        err = "群不存在";
-        return false;
-    }
-    if (!is_member(conv_id, by)) {
-        err = "你不在这个群里";
-        return false;
-    }
-    if (user_id == kSystemId) {
-        err = "不能邀请该用户";
-        return false;
-    }
-    if (is_member(conv_id, user_id)) {
-        err = "已经在群里";
-        return false;
-    }
-    uint64_t a = std::min(by, user_id);
-    uint64_t b = std::max(by, user_id);
-    sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(db, "SELECT 1 FROM friends WHERE a=? AND b=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(a));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(b));
-    if (sqlite3_step(st) != SQLITE_ROW) {
+        std::lock_guard lock(mu);
+        int kind = 0;
+        uint64_t owner = 0;
+        if (!conv_kind(conv_id, kind, owner) || kind != 1) {
+            err = "群不存在";
+            return false;
+        }
+        if (!is_member(conv_id, by)) {
+            err = "你不在这个群里";
+            return false;
+        }
+        if (user_id == kSystemId) {
+            err = "不能邀请该用户";
+            return false;
+        }
+        if (is_member(conv_id, user_id)) {
+            err = "已经在群里";
+            return false;
+        }
+        uint64_t a = std::min(by, user_id);
+        uint64_t b = std::max(by, user_id);
+        sqlite3_stmt* st = nullptr;
+        sqlite3_prepare_v2(db, "SELECT 1 FROM friends WHERE a=? AND b=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(a));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(b));
+        if (sqlite3_step(st) != SQLITE_ROW) {
+            sqlite3_finalize(st);
+            err = "只能邀请好友";
+            return false;
+        }
         sqlite3_finalize(st);
-        err = "只能邀请好友";
-        return false;
-    }
-    sqlite3_finalize(st);
 
-    sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM conv_members WHERE conv_id=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_step(st);
-    int n = static_cast<int>(sqlite3_column_int64(st, 0));
-    sqlite3_finalize(st);
-    if (n >= 50) { // 含邀请者在内，加完这人不能超过 50
-        err = "群人数已满";
-        return false;
-    }
+        sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM conv_members WHERE conv_id=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_step(st);
+        int n = static_cast<int>(sqlite3_column_int64(st, 0));
+        sqlite3_finalize(st);
+        if (n >= 50) { // 含邀请者在内，加完这人不能超过 50
+            err = "群人数已满";
+            return false;
+        }
 
-    sqlite3_prepare_v2(db, "INSERT INTO conv_members(conv_id, user_id) VALUES(?, ?)", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(user_id));
-    int rc = sqlite3_step(st);
-    sqlite3_finalize(st);
-    if (rc != SQLITE_DONE) {
-        err = "邀请失败";
-        return false;
-    }
-    return true;
+        sqlite3_prepare_v2(db, "INSERT INTO conv_members(conv_id, user_id) VALUES(?, ?)", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(user_id));
+        int rc = sqlite3_step(st);
+        sqlite3_finalize(st);
+        if (rc != SQLITE_DONE) {
+            err = "邀请失败";
+            return false;
+        }
+        return true;
     });
 }
 
 // 普通成员退出。群主不能走这里，会话仍然有效，其他人的历史还在。
 bool Database::leave_group(uint64_t conv_id, uint64_t user_id, std::string& err) {
     return run_write([&] {
-    std::lock_guard lock(mu);
-    int kind = 0;
-    uint64_t owner = 0;
-    if (!conv_kind(conv_id, kind, owner) || kind != 1) {
-        err = "群不存在";
-        return false;
-    }
-    if (user_id == owner) {
-        err = "群主不能退出，只能解散";
-        return false;
-    }
-    if (!is_member(conv_id, user_id)) {
-        err = "你不在这个群里";
-        return false;
-    }
-    sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(db, "DELETE FROM conv_members WHERE conv_id=? AND user_id=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_bind_int64(st, 2, static_cast<long long>(user_id));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
-    return true;
+        std::lock_guard lock(mu);
+        int kind = 0;
+        uint64_t owner = 0;
+        if (!conv_kind(conv_id, kind, owner) || kind != 1) {
+            err = "群不存在";
+            return false;
+        }
+        if (user_id == owner) {
+            err = "群主不能退出，只能解散";
+            return false;
+        }
+        if (!is_member(conv_id, user_id)) {
+            err = "你不在这个群里";
+            return false;
+        }
+        sqlite3_stmt* st = nullptr;
+        sqlite3_prepare_v2(db, "DELETE FROM conv_members WHERE conv_id=? AND user_id=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_bind_int64(st, 2, static_cast<long long>(user_id));
+        sqlite3_step(st);
+        sqlite3_finalize(st);
+        return true;
     });
 }
 
 // 只有群主能解散。former 带回解散前的成员，调用方用它发系统说明。历史密文不删。
 bool Database::dissolve_group(uint64_t conv_id, uint64_t owner, std::vector<uint64_t>& former, std::string& err) {
     return run_write([&] {
-    std::lock_guard lock(mu);
-    int kind = 0;
-    uint64_t own = 0;
-    if (!conv_kind(conv_id, kind, own) || kind != 1) {
-        err = "群不存在";
-        return false;
-    }
-    if (own != owner) {
-        err = "只有群主能解散";
-        return false;
-    }
-    former = members(conv_id); // 先抄名单，下面删掉成员后就查不到了
-    sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(db, "DELETE FROM conv_members WHERE conv_id=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
-    sqlite3_prepare_v2(db, "UPDATE conversations SET alive=0 WHERE id=?", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
-    sqlite3_step(st);
-    sqlite3_finalize(st);
-    return true;
+        std::lock_guard lock(mu);
+        int kind = 0;
+        uint64_t own = 0;
+        if (!conv_kind(conv_id, kind, own) || kind != 1) {
+            err = "群不存在";
+            return false;
+        }
+        if (own != owner) {
+            err = "只有群主能解散";
+            return false;
+        }
+        former = members(conv_id); // 先抄名单，下面删掉成员后就查不到了
+        sqlite3_stmt* st = nullptr;
+        sqlite3_prepare_v2(db, "DELETE FROM conv_members WHERE conv_id=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_step(st);
+        sqlite3_finalize(st);
+        sqlite3_prepare_v2(db, "UPDATE conversations SET alive=0 WHERE id=?", -1, &st, nullptr);
+        sqlite3_bind_int64(st, 1, static_cast<long long>(conv_id));
+        sqlite3_step(st);
+        sqlite3_finalize(st);
+        return true;
     });
 }

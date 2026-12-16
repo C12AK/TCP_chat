@@ -25,7 +25,7 @@
 namespace {
 
 constexpr std::size_t kHeaderMax = 8192;
-constexpr std::size_t kWsMax = 9u << 20;  // 略大于协议单帧上限，多出来的是网页套接字自己的头
+constexpr std::size_t kWsMax = 9u << 20; // 略大于协议单帧上限，多出来的是网页套接字自己的头
 constexpr std::size_t kBufMax = 1u << 20;
 const char* kWsMagic = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -222,7 +222,10 @@ struct WsIn {
             if (buf.size() - off < 2) break;
             auto b0 = static_cast<uint8_t>(buf[off]);
             auto b1 = static_cast<uint8_t>(buf[off + 1]);
-            if (b0 & 0x70) { failed = true; break; }  // 扩展位，本程序不使用
+            if (b0 & 0x70) {
+                failed = true;
+                break;
+            } // 扩展位，本程序不使用
             bool fin = (b0 & 0x80) != 0;
             uint8_t op = b0 & 0x0f;
             bool masked = (b1 & 0x80) != 0;
@@ -237,8 +240,14 @@ struct WsIn {
                 len = 0;
                 for (int i = 0; i < 8; ++i) len = (len << 8) | static_cast<uint8_t>(buf[off + 2 + i]);
             }
-            if (!masked) { failed = true; break; }  // 浏览器发来的帧必须带掩码
-            if (len > kWsMax) { failed = true; break; }
+            if (!masked) {
+                failed = true;
+                break;
+            } // 浏览器发来的帧必须带掩码
+            if (len > kWsMax) {
+                failed = true;
+                break;
+            }
             hdr += 4;
             if (buf.size() - off < hdr + len) break;
             unsigned char mask[4];
@@ -249,23 +258,38 @@ struct WsIn {
             }
             off += hdr + static_cast<std::size_t>(len);
             if (op >= 0x8) {
-                if (!fin || data.size() > 125) { failed = true; break; }
-                if (op == 0x8) { failed = true; break; }  // 对端要关闭，结束这条转发
+                if (!fin || data.size() > 125) {
+                    failed = true;
+                    break;
+                }
+                if (op == 0x8) {
+                    failed = true;
+                    break;
+                } // 对端要关闭，结束这条转发
                 if (op == 0x9) pongs += ws_frame(0xA, data.data(), data.size());
                 continue;
             }
             if (op == 0) {
-                if (frag_op < 0) { failed = true; break; }
+                if (frag_op < 0) {
+                    failed = true;
+                    break;
+                }
                 frag += data;
             } else if (op == 1 || op == 2) {
-                if (frag_op >= 0) { failed = true; break; }
+                if (frag_op >= 0) {
+                    failed = true;
+                    break;
+                }
                 frag_op = op;
                 frag = std::move(data);
             } else {
                 failed = true;
                 break;
             }
-            if (frag.size() > kWsMax) { failed = true; break; }
+            if (frag.size() > kWsMax) {
+                failed = true;
+                break;
+            }
             if (fin) {
                 payloads += frag;
                 frag.clear();
@@ -321,8 +345,14 @@ bool tls_write_some(SSL* ssl, std::string& buf, int& wait_dir) {
             continue;
         }
         int err = SSL_get_error(ssl, n);
-        if (err == SSL_ERROR_WANT_READ) { wait_dir = 1; return true; }
-        if (err == SSL_ERROR_WANT_WRITE) { wait_dir = 2; return true; }
+        if (err == SSL_ERROR_WANT_READ) {
+            wait_dir = 1;
+            return true;
+        }
+        if (err == SSL_ERROR_WANT_WRITE) {
+            wait_dir = 2;
+            return true;
+        }
         return false;
     }
     return true;
@@ -338,8 +368,14 @@ int tls_read_some(SSL* ssl, std::string& buf, int& wait_dir) {
         return 1;
     }
     int err = SSL_get_error(ssl, n);
-    if (err == SSL_ERROR_WANT_READ) { wait_dir = 1; return 0; }
-    if (err == SSL_ERROR_WANT_WRITE) { wait_dir = 2; return 0; }
+    if (err == SSL_ERROR_WANT_READ) {
+        wait_dir = 1;
+        return 0;
+    }
+    if (err == SSL_ERROR_WANT_WRITE) {
+        wait_dir = 2;
+        return 0;
+    }
     return -1;
 }
 
@@ -355,7 +391,7 @@ void proxy(SSL* ssl, int upstream, const std::string& already) {
     ws.feed(to_tcp, to_ws);
     bool ws_open = true;
     bool tcp_open = true;
-    int tls_wait = 0;  // 0 无，1 等浏览器可读，2 等浏览器可写
+    int tls_wait = 0; // 0 无，1 等浏览器可读，2 等浏览器可写
     while (!ws.failed && (ws_open || tcp_open || !to_tcp.empty() || !to_ws.empty())) {
         if (!to_ws.empty() && !tls_write_some(ssl, to_ws, tls_wait)) break;
         if (!to_tcp.empty() && !write_some(upstream, to_tcp)) break;
@@ -478,7 +514,7 @@ int listen_on(int port) {
     return fd;
 }
 
-}  // namespace
+} // namespace
 
 // 提供网页，并把 /ws 上的字节原样转到聊天服务端的 TCP。程序不解析聊天内容。
 // 页面走 TLS，浏览器才能使用加密接口。证书由启动脚本生成，浏览器会提示不受信任。
@@ -497,10 +533,7 @@ int main() {
         return 1;
     }
     SSL_CTX* ctx = SSL_CTX_new(TLS_server_method());
-    if (!ctx
-        || SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION) != 1
-        || SSL_CTX_use_certificate_file(ctx, cert.c_str(), SSL_FILETYPE_PEM) != 1
-        || SSL_CTX_use_PrivateKey_file(ctx, key.c_str(), SSL_FILETYPE_PEM) != 1) {
+    if (!ctx || SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION) != 1 || SSL_CTX_use_certificate_file(ctx, cert.c_str(), SSL_FILETYPE_PEM) != 1 || SSL_CTX_use_PrivateKey_file(ctx, key.c_str(), SSL_FILETYPE_PEM) != 1) {
         std::cerr << "网页端证书打不开" << std::endl;
         return 1;
     }

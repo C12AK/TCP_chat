@@ -9,12 +9,12 @@
 
 namespace {
 
-std::mutex g_mu;             // 服务端工人和 Reactor 会同时打日志
+std::mutex g_mu; // 服务端工人和 Reactor 会同时打日志
 std::string g_path;
 std::size_t g_max_total = 0; // 打开时给定的全部文件合计上限
 std::size_t g_file_cap = 0;  // 单个文件写到这里就轮转
 std::ofstream g_out;
-std::size_t g_written = 0;   // 当前这个文件已经写入的字节
+std::size_t g_written = 0; // 当前这个文件已经写入的字节
 
 // 本地时间戳，秒后带毫秒。localtime_r 把结果写进调用方的 tm，多线程可以同时调用。
 std::string stamp() {
@@ -67,7 +67,7 @@ void write_unlocked(const char* level, const std::string& s) {
     g_written += line.size();
 }
 
-}  // namespace
+} // namespace
 
 // 创建父目录并追加打开。单文件上限约为总上限的四分之一，再保底 256 字节。
 bool log_open(const std::string& path, std::size_t max_total) {

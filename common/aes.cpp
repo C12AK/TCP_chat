@@ -1,8 +1,8 @@
 #include "aes.h"
 
-#include <stdexcept>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
+#include <stdexcept>
 
 
 // ========== AES 加密 ==========
@@ -35,7 +35,7 @@ vecuc aes_encrypt(const vecuc& key, const vecuc& plain) {
     }
     totlen += len;
 
-    vecuc tag(16);  // 认证标签。解密时对不上就说明密钥错或密文被改过
+    vecuc tag(16); // 认证标签。解密时对不上就说明密钥错或密文被改过
     if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, 16, tag.data()) != 1) {
         EVP_CIPHER_CTX_free(ctx);
         throw std::runtime_error("Failed to GET AES authentication tag");

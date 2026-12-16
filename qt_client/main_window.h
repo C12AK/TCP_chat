@@ -21,23 +21,23 @@ class MainWindow : public QMainWindow {
                const QString& host, quint16 port, const QString& user, const QString& pass);
 
   private slots:
-    void refreshConvs();     // 用最新会话列表重画左侧。当前选中的会话尽量保持
-    void refreshMessages();  // 从本机库读当前会话，并顺手把已读回执发出去
+    void refreshConvs();                  // 用最新会话列表重画左侧。当前选中的会话尽量保持
+    void refreshMessages();               // 从本机库读当前会话，并顺手把已读回执发出去
     void onIncoming(const Incoming& msg); // Push 或补拉来的密文，拆开后入库
     void onSend();
     void openFriendDialog();
     void removeFriend();
     void makeGroup();
     void inviteSomeone();
-    void leaveOrDissolve();   // 群主走解散，其他人走退出
+    void leaveOrDissolve(); // 群主走解散，其他人走退出
     void hideSelected();
     void onDisconnected();
-    void tryReconnect();      // 被顶号时不重连
+    void tryReconnect(); // 被顶号时不重连
 
   private:
     const ConvInfo* currentConv() const;
     void markRead(const ConvInfo& c, quint64 seen); // 正在看这个会话时，已读推到本机已经显示出的最大编号
-    void resendPending(); // 把「发送中」用原来的编号再交一次。名单还没到就先留着
+    void resendPending();                           // 把「发送中」用原来的编号再交一次。名单还没到就先留着
 
     Session* session_;
     Store store_;
@@ -47,8 +47,8 @@ class MainWindow : public QMainWindow {
     quint16 port_;
     QString user_;
     QString pass_;
-    bool kicked_ = false;   // 被顶号。为真时断开后不要重连，否则会把新登录再踢下去
-    bool retrying_ = false; // 正在主动重连。连上之后才在主窗口里重新登录
+    bool kicked_ = false;          // 被顶号。为真时断开后不要重连，否则会把新登录再踢下去
+    bool retrying_ = false;        // 正在主动重连。连上之后才在主窗口里重新登录
     bool resendAfterList_ = false; // 登录后还要把「发送中」再交一次，等会话名单到了再交
     quint64 readSentConv_ = 0;     // 已经发出去的已读回执对应哪个会话
     quint64 readSent_ = 0;         // 该会话已经报告过的最大已读编号，避免每次刷新都再发一次
